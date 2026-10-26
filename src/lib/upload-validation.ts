@@ -1,5 +1,11 @@
 export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
+/**
+ * Combined raw size of every file sent in one form. Files travel as base64
+ * (+33%) inside one request, and Vercel caps request bodies at 4.5MB.
+ */
+export const UPLOAD_TOTAL_MAX_BYTES = 3 * 1024 * 1024;
+
 export const UPLOAD_ALLOWED_MIME_TYPES = [
   "image/jpeg",
   "image/png",

@@ -167,6 +167,10 @@ function RootComponent() {
   const locale = useRouterState({
     select: (s) => localeFromHref(s.location.publicHref ?? s.location.href),
   });
+  // LIFF pages run inside LINE for staff; site banners would cover the list.
+  const isLiff = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/liff/"),
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -179,8 +183,8 @@ function RootComponent() {
               <Outlet key={locale} />
               <ChatWidget />
               <Toaster position="top-center" richColors />
-              <CookieConsent />
-              <DealerPasswordGate />
+              {isLiff ? null : <CookieConsent />}
+              {isLiff ? null : <DealerPasswordGate />}
             </ChatUiProvider>
           </CartProvider>
         </AuthProvider>

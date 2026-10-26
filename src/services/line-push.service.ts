@@ -10,10 +10,12 @@ function getLineStaffConfig(): { token: string; to: string } | null {
 }
 
 /**
- * Pushes a plain-text alert to the sales LINE group/user. Skips quietly when the
+ * Pushes one message to the sales LINE group/user. Skips quietly when the
  * channel is not configured so a missing token never blocks a customer's request.
  */
-export async function pushLineStaffMessage(text: string): Promise<boolean> {
+async function pushLineStaff(
+  message: Record<string, unknown>,
+): Promise<boolean> {
   const config = getLineStaffConfig();
   if (!config) return false;
 
@@ -24,10 +26,7 @@ export async function pushLineStaffMessage(text: string): Promise<boolean> {
         Authorization: `Bearer ${config.token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        to: config.to,
-        messages: [{ type: "text", text: text.slice(0, LINE_TEXT_LIMIT) }],
-      }),
+      body: JSON.stringify({ to: config.to, messages: [message] }),
     });
     if (!response.ok) {
       console.error(
@@ -41,4 +40,14 @@ export async function pushLineStaffMessage(text: string): Promise<boolean> {
     console.error("[line] push error", err);
     return false;
   }
+}
+
+export function pushLineStaffMessage(text: string): Promise<boolean> {
+  return pushLineStaff({ type: "text", text: text.slice(0, LINE_TEXT_LIMIT) });
+}
+
+export function pushLineStaffFlex(
+  message: Record<string, unknown>,
+): Promise<boolean> {
+  return pushLineStaff(message);
 }

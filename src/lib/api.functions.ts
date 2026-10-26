@@ -30,6 +30,13 @@ import {
   RateLimitError,
   RateLimitUnavailableError,
 } from "@/lib/rate-limit";
+import {
+  PARTNER_BUSINESS_TYPES,
+  PARTNER_INTEREST_OPTIONS,
+  PARTNER_PRODUCTS,
+  PO_ATTACH_OPTIONS,
+  PO_USE_OPTIONS,
+} from "@/lib/contact-inquiry";
 import { listProductOptionGroups } from "@/services/product-options.service";
 import { getProductReviewSummary } from "@/services/review.service";
 import {
@@ -676,6 +683,10 @@ export const saveAdminSettings = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+function idTuple<T extends string>(items: readonly { id: T }[]): [T, ...T[]] {
+  return items.map((item) => item.id) as [T, ...T[]];
+}
+
 export const submitContactForm = createServerFn({ method: "POST" })
   .middleware([optionalSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -688,7 +699,7 @@ export const submitContactForm = createServerFn({ method: "POST" })
           .transform((value) => value || undefined),
         phone: z.string().trim().max(40).optional(),
         subject: z.string().min(1).max(300),
-        message: z.string().min(1).max(5000),
+        message: z.string().min(1).max(8000),
         errorCode: z.string().optional(),
         sourceUrl: z.string().optional(),
         category: z.enum(["contact", "error", "404", "403", "500"]).optional(),
@@ -697,7 +708,10 @@ export const submitContactForm = createServerFn({ method: "POST" })
         companyName: z.string().optional(),
         jobTitle: z.string().optional(),
         lineId: z.string().optional(),
-        taxId: z.string().optional(),
+        taxId: z
+          .string()
+          .optional()
+          .transform((value) => value?.replace(/\D/g, "") || undefined),
         inquiryType: z
           .enum([
             "project",
@@ -716,6 +730,59 @@ export const submitContactForm = createServerFn({ method: "POST" })
           .optional(),
         purpose: z.string().optional(),
         productInterest: z.string().max(300).optional(),
+        /** The applicant's own words, without the formatted summary in `message`. */
+        note: z.string().max(5000).optional(),
+        officePhone: z.string().trim().max(40).optional(),
+        website: z.string().trim().max(300).optional(),
+        nationality: z.string().trim().max(8).optional(),
+        catalogAddress: z.string().trim().max(500).optional(),
+        addressCountry: z.string().trim().max(8).optional(),
+        addressProvince: z.string().trim().max(120).optional(),
+        addressDistrict: z.string().trim().max(120).optional(),
+        addressSubdistrict: z.string().trim().max(120).optional(),
+        addressCity: z.string().trim().max(120).optional(),
+        addressPostal: z.string().trim().max(20).optional(),
+        addressLine: z.string().trim().max(300).optional(),
+        businessTypes: z
+          .array(z.enum(idTuple(PARTNER_BUSINESS_TYPES)))
+          .max(PARTNER_BUSINESS_TYPES.length)
+          .optional(),
+        businessTypeOther: z.string().trim().max(200).optional(),
+        productsSold: z
+          .array(z.enum(idTuple(PARTNER_PRODUCTS)))
+          .max(PARTNER_PRODUCTS.length)
+          .optional(),
+        productsSoldOther: z.string().trim().max(200).optional(),
+        usesPo: z.enum(idTuple(PO_USE_OPTIONS)).optional(),
+        attachPo: z.enum(idTuple(PO_ATTACH_OPTIONS)).optional(),
+        partnerInterest: z.enum(idTuple(PARTNER_INTEREST_OPTIONS)).optional(),
+        profileFile: z
+          .object({
+            name: z.string().trim().min(1).max(180),
+            mimeType: z.enum([
+              "image/jpeg",
+              "image/png",
+              "image/webp",
+              "application/pdf",
+            ]),
+            dataBase64: z.string().min(1).max(7_000_000),
+          })
+          .optional(),
+        documentFiles: z
+          .array(
+            z.object({
+              name: z.string().trim().min(1).max(180),
+              mimeType: z.enum([
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "application/pdf",
+              ]),
+              dataBase64: z.string().min(1).max(7_000_000),
+            }),
+          )
+          .max(5)
+          .optional(),
       })
       .superRefine((value, ctx) => {
         // Quote requests from homeowners may come with a phone number only.
@@ -734,6 +801,38 @@ export const submitContactForm = createServerFn({ method: "POST" })
             code: z.ZodIssueCode.custom,
             path: ["email"],
             message: "Email is required",
+          });
+        }
+        if (value.inquiryType !== "dealer") return;
+        const required: Array<[unknown, string]> = [
+          [value.companyName?.trim(), "companyName"],
+          [value.phone?.trim(), "phone"],
+          [value.lineId?.trim(), "lineId"],
+          [value.taxId?.replace(/\D/g, "").length === 13 ? "ok" : "", "taxId"],
+          [value.businessTypes?.length ? "ok" : "", "businessTypes"],
+          [value.productsSold?.length ? "ok" : "", "productsSold"],
+          [value.catalogAddress?.trim(), "catalogAddress"],
+          [value.profileFile ? "ok" : "", "profileFile"],
+          [value.documentFiles?.length ? "ok" : "", "documentFiles"],
+        ];
+        if (
+          value.businessTypes?.includes("other") &&
+          !value.businessTypeOther?.trim()
+        ) {
+          required.push(["", "businessTypeOther"]);
+        }
+        if (
+          value.productsSold?.includes("other") &&
+          !value.productsSoldOther?.trim()
+        ) {
+          required.push(["", "productsSoldOther"]);
+        }
+        for (const [filled, path] of required) {
+          if (filled) continue;
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [path],
+            message: "กรอกข้อมูลพาร์ตเนอร์ให้ครบ",
           });
         }
       })

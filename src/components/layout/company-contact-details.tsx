@@ -96,7 +96,7 @@ export function CompanyContactDetails({
                       alt={`LINE ${siteConfig.lineId}`}
                       width={88}
                       height={88}
-                      className="size-[88px] rounded-lg bg-white object-cover"
+                      className="size-[88px] bg-white object-contain"
                     />
                   </a>
                 ) : null}

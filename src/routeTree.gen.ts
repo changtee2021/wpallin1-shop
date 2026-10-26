@@ -68,6 +68,7 @@ import { Route as DealerIndexRouteImport } from './routes/dealer.index'
 import { Route as DealerCatalogRouteImport } from './routes/dealer.catalog'
 import { Route as DealerQuotationsRouteImport } from './routes/dealer.quotations'
 import { Route as DealerWalletRouteImport } from './routes/dealer.wallet'
+import { Route as LiffPartnersRouteImport } from './routes/liff.partners'
 import { Route as OTokenRouteImport } from './routes/o.$token'
 import { Route as QuoteTokenRouteImport } from './routes/quote.$token'
 import { Route as StoreCartIndexRouteImport } from './routes/_store.cart.index'
@@ -93,6 +94,7 @@ import { Route as AdminProductsIdRouteImport } from './routes/admin.products.$id
 import { Route as AdminProductsNewRouteImport } from './routes/admin.products.new'
 import { Route as AdminQuotationsIndexRouteImport } from './routes/admin.quotations.index'
 import { Route as AdminQuotationsQuotationIdRouteImport } from './routes/admin.quotations.$quotationId'
+import { Route as ApiLiffPartnerInquiriesRouteImport } from './routes/api/liff/partner-inquiries'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiV1AdminMediaRouteImport } from './routes/api/v1/admin-media'
 import { Route as ApiV1AdminTaxInvoiceRouteImport } from './routes/api/v1/admin-tax-invoice'
@@ -404,6 +406,11 @@ const DealerWalletRoute = DealerWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => DealerRoute,
 } as any)
+const LiffPartnersRoute = LiffPartnersRouteImport.update({
+  id: '/liff/partners',
+  path: '/liff/partners',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OTokenRoute = OTokenRouteImport.update({
   id: '/o/$token',
   path: '/o/$token',
@@ -531,6 +538,11 @@ const AdminQuotationsQuotationIdRoute =
     path: '/$quotationId',
     getParentRoute: () => AdminQuotationsRoute,
   } as any)
+const ApiLiffPartnerInquiriesRoute = ApiLiffPartnerInquiriesRouteImport.update({
+  id: '/api/liff/partner-inquiries',
+  path: '/api/liff/partner-inquiries',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
   path: '/api/public/health',
@@ -670,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
+  '/liff/partners': typeof LiffPartnersRoute
   '/o/$token': typeof OTokenRoute
   '/quote/$token': typeof QuoteTokenRoute
   '/account/': typeof AccountIndexRoute
@@ -689,6 +702,7 @@ export interface FileRoutesByFullPath {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/api/liff/partner-inquiries': typeof ApiLiffPartnerInquiriesRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/v1/admin-media': typeof ApiV1AdminMediaRoute
   '/api/v1/admin-tax-invoice': typeof ApiV1AdminTaxInvoiceRoute
@@ -760,6 +774,7 @@ export interface FileRoutesByTo {
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
+  '/liff/partners': typeof LiffPartnersRoute
   '/o/$token': typeof OTokenRoute
   '/quote/$token': typeof QuoteTokenRoute
   '/': typeof StoreIndexRoute
@@ -780,6 +795,7 @@ export interface FileRoutesByTo {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/api/liff/partner-inquiries': typeof ApiLiffPartnerInquiriesRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/v1/admin-media': typeof ApiV1AdminMediaRoute
   '/api/v1/admin-tax-invoice': typeof ApiV1AdminTaxInvoiceRoute
@@ -863,6 +879,7 @@ export interface FileRoutesById {
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
+  '/liff/partners': typeof LiffPartnersRoute
   '/o/$token': typeof OTokenRoute
   '/quote/$token': typeof QuoteTokenRoute
   '/_store/': typeof StoreIndexRoute
@@ -883,6 +900,7 @@ export interface FileRoutesById {
   '/admin/products/$id': typeof AdminProductsIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/api/liff/partner-inquiries': typeof ApiLiffPartnerInquiriesRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/v1/admin-media': typeof ApiV1AdminMediaRoute
   '/api/v1/admin-tax-invoice': typeof ApiV1AdminTaxInvoiceRoute
@@ -967,6 +985,7 @@ export interface FileRouteTypes {
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
+    | '/liff/partners'
     | '/o/$token'
     | '/quote/$token'
     | '/account/'
@@ -986,6 +1005,7 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/admin/quotations/$quotationId'
+    | '/api/liff/partner-inquiries'
     | '/api/public/health'
     | '/api/v1/admin-media'
     | '/api/v1/admin-tax-invoice'
@@ -1057,6 +1077,7 @@ export interface FileRouteTypes {
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
+    | '/liff/partners'
     | '/o/$token'
     | '/quote/$token'
     | '/'
@@ -1077,6 +1098,7 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/admin/quotations/$quotationId'
+    | '/api/liff/partner-inquiries'
     | '/api/public/health'
     | '/api/v1/admin-media'
     | '/api/v1/admin-tax-invoice'
@@ -1159,6 +1181,7 @@ export interface FileRouteTypes {
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
+    | '/liff/partners'
     | '/o/$token'
     | '/quote/$token'
     | '/_store/'
@@ -1179,6 +1202,7 @@ export interface FileRouteTypes {
     | '/admin/products/$id'
     | '/admin/products/new'
     | '/admin/quotations/$quotationId'
+    | '/api/liff/partner-inquiries'
     | '/api/public/health'
     | '/api/v1/admin-media'
     | '/api/v1/admin-tax-invoice'
@@ -1218,8 +1242,10 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  LiffPartnersRoute: typeof LiffPartnersRoute
   OTokenRoute: typeof OTokenRoute
   QuoteTokenRoute: typeof QuoteTokenRoute
+  ApiLiffPartnerInquiriesRoute: typeof ApiLiffPartnerInquiriesRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiV1AdminMediaRoute: typeof ApiV1AdminMediaRoute
   ApiV1AdminTaxInvoiceRoute: typeof ApiV1AdminTaxInvoiceRoute
@@ -1650,6 +1676,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DealerWalletRouteImport
       parentRoute: typeof DealerRoute
     }
+    '/liff/partners': {
+      id: '/liff/partners'
+      path: '/liff/partners'
+      fullPath: '/liff/partners'
+      preLoaderRoute: typeof LiffPartnersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/o/$token': {
       id: '/o/$token'
       path: '/o/$token'
@@ -1824,6 +1857,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/quotations/$quotationId'
       preLoaderRoute: typeof AdminQuotationsQuotationIdRouteImport
       parentRoute: typeof AdminQuotationsRoute
+    }
+    '/api/liff/partner-inquiries': {
+      id: '/api/liff/partner-inquiries'
+      path: '/api/liff/partner-inquiries'
+      fullPath: '/api/liff/partner-inquiries'
+      preLoaderRoute: typeof ApiLiffPartnerInquiriesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/health': {
       id: '/api/public/health'
@@ -2244,8 +2284,10 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  LiffPartnersRoute: LiffPartnersRoute,
   OTokenRoute: OTokenRoute,
   QuoteTokenRoute: QuoteTokenRoute,
+  ApiLiffPartnerInquiriesRoute: ApiLiffPartnerInquiriesRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiV1AdminMediaRoute: ApiV1AdminMediaRoute,
   ApiV1AdminTaxInvoiceRoute: ApiV1AdminTaxInvoiceRoute,

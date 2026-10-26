@@ -1,7 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { FeedbackCategory } from "@/lib/error-feedback";
-import { pushLineStaffMessage } from "@/services/line-push.service";
+import { partnerInquiryLineCard } from "@/lib/line/partner-inquiry-card";
+import {
+  pushLineStaffFlex,
+  pushLineStaffMessage,
+} from "@/services/line-push.service";
+import {
+  createPartnerInquiry,
+  isPartnerInquiryType,
+} from "@/services/partner-inquiry.service";
 import { createWebQuoteRequest } from "@/services/quotation.service";
 
 export async function submitContactTicket(
@@ -52,6 +60,42 @@ type BusinessInquiryInput = {
   lineId?: string;
   inquiryType?: string;
   productInterest?: string;
+  jobTitle?: string;
+  note?: string;
+  taxId?: string;
+  visitDate?: string;
+  visitSession?: string;
+  visitorCount?: number;
+  visitSites?: string[];
+  purpose?: string;
+  officePhone?: string;
+  website?: string;
+  nationality?: string;
+  catalogAddress?: string;
+  addressCountry?: string;
+  addressProvince?: string;
+  addressDistrict?: string;
+  addressSubdistrict?: string;
+  addressCity?: string;
+  addressPostal?: string;
+  addressLine?: string;
+  businessTypes?: string[];
+  businessTypeOther?: string;
+  productsSold?: string[];
+  productsSoldOther?: string;
+  usesPo?: string;
+  attachPo?: string;
+  partnerInterest?: string;
+  profileFile?: {
+    name: string;
+    mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+    dataBase64: string;
+  };
+  documentFiles?: {
+    name: string;
+    mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+    dataBase64: string;
+  }[];
 };
 
 function formatLineAlert(
@@ -75,6 +119,38 @@ function formatLineAlert(
 }
 
 /**
+ * Partner applications and factory visits are kept as their own record so the sales
+ * group gets a card that opens the full request in LIFF. Returns false when the record
+ * or the card could not be sent, so the caller still posts the plain-text alert.
+ */
+async function sendPartnerInquiryCard(
+  supabase: SupabaseClient,
+  input: BusinessInquiryInput,
+): Promise<boolean> {
+  if (!isPartnerInquiryType(input.inquiryType)) return false;
+  try {
+    const inquiry = await createPartnerInquiry(supabase, {
+      ...input,
+      inquiryType: input.inquiryType,
+      summary: input.message,
+    });
+    return await pushLineStaffFlex(partnerInquiryLineCard(inquiry));
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.startsWith("อัปโหลดนามบัตร") ||
+        err.message.startsWith("ไฟล์นามบัตร") ||
+        err.message.startsWith("อัปโหลดเอกสาร") ||
+        err.message.startsWith("ไฟล์เอกสาร"))
+    ) {
+      throw err;
+    }
+    console.error("[contact] partner inquiry failed", err);
+    return false;
+  }
+}
+
+/**
  * Business enquiries from the brand site. Quote requests become draft quotations so
  * sales can work them in /admin/quotations; every enquiry also alerts the sales LINE.
  */
@@ -84,6 +160,8 @@ async function routeBusinessInquiry(
   fallbackReference: string,
 ): Promise<string> {
   let reference = fallbackReference;
+
+  if (await sendPartnerInquiryCard(supabase, input)) return reference;
 
   if (input.inquiryType === "quote") {
     try {
@@ -131,6 +209,27 @@ export async function submitFeedbackReport(
     visitSites?: string[];
     purpose?: string;
     productInterest?: string;
+    note?: string;
+    officePhone?: string;
+    website?: string;
+    nationality?: string;
+    catalogAddress?: string;
+    addressCountry?: string;
+    addressProvince?: string;
+    addressDistrict?: string;
+    addressSubdistrict?: string;
+    addressCity?: string;
+    addressPostal?: string;
+    addressLine?: string;
+    businessTypes?: string[];
+    businessTypeOther?: string;
+    productsSold?: string[];
+    productsSoldOther?: string;
+    usesPo?: string;
+    attachPo?: string;
+    partnerInterest?: string;
+    profileFile?: BusinessInquiryInput["profileFile"];
+    documentFiles?: BusinessInquiryInput["documentFiles"];
   },
 ): Promise<{ ticketId?: string; referenceId: string }> {
   const contextLines = [
@@ -183,6 +282,24 @@ export async function submitFeedbackReport(
         visitSites: input.visitSites ?? null,
         purpose: input.purpose ?? null,
         productInterest: input.productInterest ?? null,
+        officePhone: input.officePhone ?? null,
+        website: input.website ?? null,
+        nationality: input.nationality ?? null,
+        catalogAddress: input.catalogAddress ?? null,
+        addressCountry: input.addressCountry ?? null,
+        addressProvince: input.addressProvince ?? null,
+        addressDistrict: input.addressDistrict ?? null,
+        addressSubdistrict: input.addressSubdistrict ?? null,
+        addressCity: input.addressCity ?? null,
+        addressPostal: input.addressPostal ?? null,
+        addressLine: input.addressLine ?? null,
+        businessTypes: input.businessTypes ?? null,
+        businessTypeOther: input.businessTypeOther ?? null,
+        productsSold: input.productsSold ?? null,
+        productsSoldOther: input.productsSoldOther ?? null,
+        usesPo: input.usesPo ?? null,
+        attachPo: input.attachPo ?? null,
+        partnerInterest: input.partnerInterest ?? null,
       },
     })
     .select("id")

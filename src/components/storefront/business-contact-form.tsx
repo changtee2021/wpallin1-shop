@@ -1,22 +1,48 @@
 import { Link } from "@tanstack/react-router";
-import { Check, Factory, Handshake, Loader2 } from "lucide-react";
-import { useMemo, useState, type ComponentProps, type FormEvent } from "react";
+import {
+  Building2,
+  Check,
+  Factory,
+  FileText,
+  Handshake,
+  Loader2,
+  MapPin,
+  Paperclip,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  useMemo,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
+import {
+  EMPTY_CATALOG_ADDRESS,
+  PartnerAddressFields,
+  formatCatalogAddress,
+  type CatalogAddress,
+} from "@/components/storefront/partner-address-fields";
 import { FieldError } from "@/components/ui/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { countriesForLocale } from "@/data/countries";
 import { CATALOG_PRODUCTS, getCatalogProduct } from "@/data/products-catalog";
 import { useOptionalAuth } from "@/hooks/use-auth";
-import { useT } from "@/i18n";
+import { useT, type Locale } from "@/i18n";
 import { submitContactForm } from "@/lib/api.functions";
 import { bi, type Bi } from "@/lib/bi";
 import { COMMERCE_ENABLED } from "@/lib/features";
 import { siteConfig } from "@/lib/site-config";
 import {
   CONTACT_FORM_TOPICS,
+  PARTNER_BUSINESS_TYPES,
+  PARTNER_PRODUCTS,
   VISIT_PURPOSES,
   VISIT_SITES,
   VISIT_SITE_IDS,
@@ -29,6 +55,12 @@ import {
   type VisitSession,
   type VisitSiteId,
 } from "@/lib/contact-inquiry";
+import {
+  UPLOAD_ALLOWED_MIME_TYPES,
+  UPLOAD_MAX_BYTES,
+  UPLOAD_TOTAL_MAX_BYTES,
+} from "@/lib/upload-validation";
+import { compressImageFile } from "@/lib/compress-image";
 import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +104,12 @@ export function BusinessContactForm({
   );
   const [visitSession, setVisitSession] = useState<VisitSession>("morning");
   const [visitSites, setVisitSites] = useState<VisitSiteId[]>([]);
+  const [businessTypes, setBusinessTypes] = useState<string[]>([]);
+  const [productsSold, setProductsSold] = useState<string[]>([]);
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [documentFiles, setDocumentFiles] = useState<File[]>([]);
+  const [nationality, setNationality] = useState("TH");
+  const [address, setAddress] = useState<CatalogAddress>(EMPTY_CATALOG_ADDRESS);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -85,6 +123,7 @@ export function BusinessContactForm({
   );
   const isVisit = inquiryType === "factory-visit";
   const isQuote = inquiryType === "quote";
+  const isDealer = inquiryType === "dealer";
   const needsCompany =
     inquiryType !== "" && COMPANY_TOPICS.includes(inquiryType);
 
@@ -98,6 +137,113 @@ export function BusinessContactForm({
     setVisitSites((prev) =>
       prev.length === VISIT_SITE_IDS.length ? [] : [...VISIT_SITE_IDS],
     );
+  }
+
+  function toggleId(
+    list: string[],
+    id: string,
+    setList: (next: string[]) => void,
+  ) {
+    setList(
+      list.includes(id) ? list.filter((item) => item !== id) : [...list, id],
+    );
+  }
+
+  const totalTooLargeMessage = bi(locale, {
+    th: "ไฟล์รวมกันต้องไม่เกิน 3MB — ลดขนาดไฟล์ PDF หรือแนบน้อยลง",
+    en: "All files together must be 3MB or smaller. Use smaller PDFs or fewer files.",
+  });
+
+  async function onProfileFile(picked: File | null) {
+    setProfileFile(null);
+    if (!picked) {
+      setErrors((prev) => ({ ...prev, profileFile: undefined }));
+      return;
+    }
+    const file = await compressImageFile(picked);
+    const others = documentFiles.reduce((sum, item) => sum + item.size, 0);
+    if (file.size + others > UPLOAD_TOTAL_MAX_BYTES) {
+      setErrors((prev) => ({ ...prev, profileFile: totalTooLargeMessage }));
+      return;
+    }
+    if (file.size > UPLOAD_MAX_BYTES) {
+      setErrors((prev) => ({
+        ...prev,
+        profileFile: bi(locale, {
+          th: "ไฟล์ต้องไม่เกิน 5MB",
+          en: "File must be 5MB or smaller",
+        }),
+      }));
+      return;
+    }
+    if (
+      !UPLOAD_ALLOWED_MIME_TYPES.includes(
+        file.type as (typeof UPLOAD_ALLOWED_MIME_TYPES)[number],
+      )
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        profileFile: bi(locale, {
+          th: "ใช้ไฟล์ JPG, PNG, WEBP หรือ PDF",
+          en: "Use a JPG, PNG, WEBP, or PDF",
+        }),
+      }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, profileFile: undefined }));
+    setProfileFile(file);
+  }
+
+  async function addDocumentFiles(list: FileList | null) {
+    if (!list?.length) return;
+    const accepted: File[] = [];
+    let error: string | undefined;
+    let used =
+      (profileFile?.size ?? 0) +
+      documentFiles.reduce((sum, item) => sum + item.size, 0);
+    for (const picked of Array.from(list)) {
+      const file = await compressImageFile(picked);
+      if (documentFiles.length + accepted.length >= 5) {
+        error = bi(locale, {
+          th: "อัปโหลดได้ไม่เกิน 5 ไฟล์",
+          en: "Up to 5 files",
+        });
+        break;
+      }
+      if (file.size > UPLOAD_MAX_BYTES) {
+        error = bi(locale, {
+          th: `${file.name} ต้องไม่เกิน 5MB`,
+          en: `${file.name} must be 5MB or smaller`,
+        });
+        continue;
+      }
+      if (
+        !UPLOAD_ALLOWED_MIME_TYPES.includes(
+          file.type as (typeof UPLOAD_ALLOWED_MIME_TYPES)[number],
+        )
+      ) {
+        error = bi(locale, {
+          th: `${file.name} ใช้ได้เฉพาะ JPG, PNG, WEBP หรือ PDF`,
+          en: `${file.name} must be a JPG, PNG, WEBP, or PDF`,
+        });
+        continue;
+      }
+      if (used + file.size > UPLOAD_TOTAL_MAX_BYTES) {
+        error = totalTooLargeMessage;
+        continue;
+      }
+      used += file.size;
+      accepted.push(file);
+    }
+    if (accepted.length > 0) {
+      setDocumentFiles((prev) => [...prev, ...accepted].slice(0, 5));
+    }
+    setErrors((prev) => ({ ...prev, documentFiles: error }));
+  }
+
+  function removeDocumentFile(index: number) {
+    setDocumentFiles((prev) => prev.filter((_, item) => item !== index));
+    setErrors((prev) => ({ ...prev, documentFiles: undefined }));
   }
 
   function validate(form: HTMLFormElement): FieldErrors {
@@ -199,6 +345,113 @@ export function BusinessContactForm({
       }
     }
 
+    if (isDealer) {
+      const lineId = String(data.get("lineId") ?? "").trim();
+      const taxId = String(data.get("taxId") ?? "").replace(/\D/g, "");
+      const businessTypeOther = String(
+        data.get("businessTypeOther") ?? "",
+      ).trim();
+      const productsSoldOther = String(
+        data.get("productsSoldOther") ?? "",
+      ).trim();
+
+      if (!lineId)
+        next.lineId = bi(locale, { th: "กรอก LINE ID", en: "Enter LINE ID" });
+      if (taxId.length !== 13) {
+        next.taxId = bi(locale, {
+          th: "กรอกเลข 13 หลัก",
+          en: "Enter 13-digit tax or ID number",
+        });
+      }
+      if (businessTypes.length === 0) {
+        next.businessTypes = bi(locale, {
+          th: "เลือกลักษณะธุรกิจอย่างน้อย 1 ข้อ",
+          en: "Pick at least one business type",
+        });
+      }
+      if (businessTypes.includes("other") && !businessTypeOther) {
+        next.businessTypeOther = bi(locale, {
+          th: "ระบุลักษณะธุรกิจ",
+          en: "Describe the business type",
+        });
+      }
+      if (productsSold.length === 0) {
+        next.productsSold = bi(locale, {
+          th: "เลือกสินค้าที่ขายอย่างน้อย 1 ข้อ",
+          en: "Pick at least one product",
+        });
+      }
+      if (productsSold.includes("other") && !productsSoldOther) {
+        next.productsSoldOther = bi(locale, {
+          th: "ระบุสินค้า",
+          en: "Name the products",
+        });
+      }
+      if (!nationality) {
+        next.nationality = bi(locale, {
+          th: "เลือกสัญชาติ",
+          en: "Choose a nationality",
+        });
+      }
+      if (address.country === "TH") {
+        if (!address.provinceCode) {
+          next.addressProvince = bi(locale, {
+            th: "เลือกจังหวัด",
+            en: "Select a province",
+          });
+        }
+        if (!address.districtCode) {
+          next.addressDistrict = bi(locale, {
+            th: "เลือกอำเภอ / เขต",
+            en: "Select a district",
+          });
+        }
+        if (!address.subdistrictCode) {
+          next.addressSubdistrict = bi(locale, {
+            th: "เลือกตำบล / แขวง",
+            en: "Select a subdistrict",
+          });
+        }
+        if (!address.postalCode) {
+          next.addressPostal = bi(locale, {
+            th: "รหัสไปรษณีย์จะมากับตำบลที่เลือก",
+            en: "Postal code comes from the subdistrict",
+          });
+        }
+      } else {
+        if (!address.city.trim()) {
+          next.addressCity = bi(locale, {
+            th: "กรอกเมือง",
+            en: "Enter the city",
+          });
+        }
+        if (!address.postalCode.trim()) {
+          next.addressPostal = bi(locale, {
+            th: "กรอกรหัสไปรษณีย์",
+            en: "Enter the postal code",
+          });
+        }
+      }
+      if (!address.line.trim()) {
+        next.addressLine = bi(locale, {
+          th: "กรอกบ้านเลขที่และถนน",
+          en: "Enter the street address",
+        });
+      }
+      if (!profileFile) {
+        next.profileFile = bi(locale, {
+          th: "แนบนามบัตรหรือโปรไฟล์ 1 ไฟล์",
+          en: "Attach one business card or profile file",
+        });
+      }
+      if (documentFiles.length === 0) {
+        next.documentFiles = bi(locale, {
+          th: "แนบเอกสารอย่างน้อย 1 ไฟล์",
+          en: "Attach at least one document",
+        });
+      }
+    }
+
     return next;
   }
 
@@ -213,6 +466,43 @@ export function BusinessContactForm({
     const data = new FormData(form);
     if (!isContactTopic(inquiryType)) return;
 
+    let profileFilePayload:
+      | {
+          name: string;
+          mimeType:
+            "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+          dataBase64: string;
+        }
+      | undefined;
+    let documentFilePayload:
+      | {
+          name: string;
+          mimeType:
+            "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+          dataBase64: string;
+        }[]
+      | undefined;
+    if (isDealer && (profileFile || documentFiles.length > 0)) {
+      try {
+        if (profileFile) {
+          profileFilePayload = await toUploadPayload(profileFile);
+        }
+        if (documentFiles.length > 0) {
+          documentFilePayload = await Promise.all(
+            documentFiles.map(toUploadPayload),
+          );
+        }
+      } catch {
+        setFormError(
+          bi(locale, {
+            th: "อ่านไฟล์ไม่สำเร็จ",
+            en: "Could not read a file",
+          }),
+        );
+        return;
+      }
+    }
+
     const payload = {
       companyName: String(data.get("companyName") ?? "").trim(),
       name: String(data.get("name") ?? "").trim(),
@@ -223,6 +513,41 @@ export function BusinessContactForm({
       taxId: String(data.get("taxId") ?? "").replace(/\D/g, "") || undefined,
       inquiryType,
       message: String(data.get("message") ?? "").trim() || undefined,
+      officePhone: isDealer
+        ? String(data.get("officePhone") ?? "").trim() || undefined
+        : undefined,
+      website: isDealer
+        ? String(data.get("website") ?? "").trim() || undefined
+        : undefined,
+      nationality: isDealer ? nationality : undefined,
+      catalogAddress: isDealer
+        ? formatCatalogAddress(address, locale) || undefined
+        : undefined,
+      addressCountry: isDealer ? address.country : undefined,
+      addressProvince: isDealer
+        ? address.country === "TH"
+          ? address.provinceName
+          : address.region.trim() || undefined
+        : undefined,
+      addressDistrict: isDealer ? address.districtName || undefined : undefined,
+      addressSubdistrict: isDealer
+        ? address.subdistrictName || undefined
+        : undefined,
+      addressCity: isDealer ? address.city.trim() || undefined : undefined,
+      addressPostal: isDealer
+        ? address.postalCode.trim() || undefined
+        : undefined,
+      addressLine: isDealer ? address.line.trim() || undefined : undefined,
+      businessTypes: isDealer ? businessTypes : undefined,
+      businessTypeOther: isDealer
+        ? String(data.get("businessTypeOther") ?? "").trim() || undefined
+        : undefined,
+      productsSold: isDealer ? productsSold : undefined,
+      productsSoldOther: isDealer
+        ? String(data.get("productsSoldOther") ?? "").trim() || undefined
+        : undefined,
+      profileFileName: profileFilePayload?.name,
+      documentFileNames: documentFilePayload?.map((file) => file.name),
       visitDate: isVisit ? String(data.get("visitDate") ?? "") : undefined,
       visitSession: isVisit ? visitSession : undefined,
       visitorCount: isVisit ? Number(data.get("visitorCount")) : undefined,
@@ -259,6 +584,24 @@ export function BusinessContactForm({
           visitSites: payload.visitSites,
           purpose: payload.purpose,
           productInterest: payload.productInterest,
+          officePhone: payload.officePhone,
+          website: payload.website,
+          nationality: payload.nationality,
+          catalogAddress: payload.catalogAddress,
+          addressCountry: payload.addressCountry,
+          addressProvince: payload.addressProvince,
+          addressDistrict: payload.addressDistrict,
+          addressSubdistrict: payload.addressSubdistrict,
+          addressCity: payload.addressCity,
+          addressPostal: payload.addressPostal,
+          addressLine: payload.addressLine,
+          businessTypes: payload.businessTypes,
+          businessTypeOther: payload.businessTypeOther,
+          productsSold: payload.productsSold,
+          productsSoldOther: payload.productsSoldOther,
+          profileFile: profileFilePayload,
+          documentFiles: documentFilePayload,
+          note: payload.message,
         },
         ...authServerFnOptions(session),
       });
@@ -290,64 +633,142 @@ export function BusinessContactForm({
 
   if (submitted) {
     return (
-      <div className="rounded-2xl border border-border bg-white p-6 sm:p-8">
-        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Check className="size-6" aria-hidden />
-        </div>
-        <h2 className="mt-4 text-lg font-semibold sm:text-xl">
-          {bi(locale, {
-            th: "ได้รับคำขอของท่านแล้ว",
-            en: "We received your request",
-          })}
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {isVisit
-            ? bi(locale, {
-                th: "คำขอนี้ยังไม่ใช่การยืนยันการนัด — ทีมขายจะติดต่อกลับภายใน 1 วันทำการ เพื่อยืนยันวันเวลา",
-                en: "This is not a confirmed booking yet. The sales team will call back within 1 business day to confirm the date and time.",
-              })
-            : bi(locale, {
-                th: "ทีมขาย WP ALL จะติดต่อกลับทางโทร อีเมล หรือ LINE",
-                en: "The WP ALL sales team will get back to you by phone, email, or LINE.",
-              })}
-        </p>
-        {reference ? (
-          <p className="mt-3 text-sm">
-            {bi(locale, { th: "เลขอ้างอิง", en: "Reference" })}:{" "}
-            <span className="font-semibold">{reference}</span>
-          </p>
-        ) : null}
-        {isQuote ? (
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {bi(locale, {
-              th: "มีรูปหน้าต่างหรือหน้างาน ส่งให้เราทาง LINE พร้อมเลขอ้างอิงได้เลย",
-              en: "Have photos of the windows or the site? Send them to us on LINE with your reference number.",
-            })}{" "}
-            <a
-              href={siteConfig.lineUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-primary underline"
-            >
-              LINE {siteConfig.lineId}
-            </a>
-          </p>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-5"
-          onClick={() => {
-            setSubmitted(false);
-            setReference(null);
-            setInquiryType(initialTopic ?? "");
-            setVisitSites([]);
-            setVisitSession("morning");
-            setErrors({});
-          }}
+      <div
+        className="rounded-2xl border border-border bg-white p-6 text-center sm:p-8"
+        role="status"
+      >
+        <svg
+          viewBox="0 0 52 52"
+          className="success-check mx-auto size-20 text-primary"
+          aria-hidden
         >
-          {bi(locale, { th: "ส่งข้อความอีกครั้ง", en: "Send another message" })}
-        </Button>
+          <circle cx="26" cy="26" r="24" className="fill-primary/10" />
+          <circle
+            cx="26"
+            cy="26"
+            r="24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            className="success-check-ring"
+            transform="rotate(-90 26 26)"
+          />
+          <path
+            d="M15 27 l7.5 7.5 L37 19"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="success-check-mark"
+          />
+        </svg>
+        <div className="success-fade-up">
+          <h2 className="mt-5 text-xl font-semibold sm:text-2xl">
+            {isDealer
+              ? bi(locale, {
+                  th: "ขอบคุณที่สมัครเป็นพาร์ทเนอร์กับเรา",
+                  en: "Thank you for applying to partner with us",
+                })
+              : bi(locale, {
+                  th: "ได้รับคำขอของท่านแล้ว",
+                  en: "We received your request",
+                })}
+          </h2>
+          {isDealer ? (
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-foreground sm:text-base">
+              {bi(locale, {
+                th: "ทางเราจะรีบติดต่อกลับให้เร็วที่สุด และอาจมีการขอเอกสารเพิ่มเติมภายหลัง",
+                en: "We will get back to you as soon as possible, and may ask for more documents later.",
+              })}
+            </p>
+          ) : null}
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            {isVisit
+              ? bi(locale, {
+                  th: "คำขอนี้ยังไม่ใช่การยืนยันการนัด — ทีมขายจะติดต่อกลับภายใน 1 วันทำการ เพื่อยืนยันวันเวลา",
+                  en: "This is not a confirmed booking yet. The sales team will call back within 1 business day to confirm the date and time.",
+                })
+              : isDealer
+                ? bi(locale, {
+                    th: "ระหว่างรอ เปิดดูแคตตาล็อกมู่ลี่ไม้ 2026 ออนไลน์ได้ก่อน",
+                    en: "While you wait, you can read the Wooden Blinds Catalog 2026 online.",
+                  })
+                : bi(locale, {
+                    th: "ทีมขาย WP ALL จะติดต่อกลับทางโทร อีเมล หรือ LINE",
+                    en: "The WP ALL sales team will get back to you by phone, email, or LINE.",
+                  })}
+          </p>
+          {reference ? (
+            <p className="mx-auto mt-4 inline-flex rounded-full bg-muted px-4 py-1.5 text-sm">
+              {bi(locale, { th: "เลขอ้างอิง", en: "Reference" })}:{" "}
+              <span className="ml-1 font-semibold">{reference}</span>
+            </p>
+          ) : null}
+          {isDealer ? (
+            <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 text-sm leading-relaxed text-muted-foreground">
+              <Link
+                to="/catalogs/$id"
+                params={{ id: "wp-all-wooden-blinds" }}
+                className="font-semibold text-primary underline"
+              >
+                {bi(locale, {
+                  th: "แคตตาล็อกมู่ลี่ไม้ออนไลน์",
+                  en: "Wooden blinds catalog online",
+                })}
+              </Link>
+              {" · "}
+              <a
+                href={siteConfig.lineUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-primary underline"
+              >
+                LINE {siteConfig.lineId}
+              </a>
+            </p>
+          ) : null}
+          {isQuote ? (
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              {bi(locale, {
+                th: "มีรูปหน้าต่างหรือหน้างาน ส่งให้เราทาง LINE พร้อมเลขอ้างอิงได้เลย",
+                en: "Have photos of the windows or the site? Send them to us on LINE with your reference number.",
+              })}{" "}
+              <a
+                href={siteConfig.lineUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-primary underline"
+              >
+                LINE {siteConfig.lineId}
+              </a>
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-6 min-h-11"
+            onClick={() => {
+              setSubmitted(false);
+              setReference(null);
+              setInquiryType(initialTopic ?? "");
+              setVisitSites([]);
+              setVisitSession("morning");
+              setBusinessTypes([]);
+              setProductsSold([]);
+              setProfileFile(null);
+              setDocumentFiles([]);
+              setNationality("TH");
+              setAddress(EMPTY_CATALOG_ADDRESS);
+              setErrors({});
+            }}
+          >
+            {bi(locale, {
+              th: "ส่งข้อความอีกครั้ง",
+              en: "Send another message",
+            })}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -359,10 +780,7 @@ export function BusinessContactForm({
       onSubmit={(event) => void handleSubmit(event)}
       noValidate
     >
-      <div
-        className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
-        aria-hidden
-      >
+      <div className="sr-only" aria-hidden>
         <Label htmlFor="biz-company-website">Company website</Label>
         <Input
           id="biz-company-website"
@@ -384,12 +802,12 @@ export function BusinessContactForm({
             th: "เรื่องที่ติดต่อ",
             en: "What can we help with?",
           })}
-          className="relative mt-3 grid grid-cols-2 rounded-full border border-border bg-muted/60 p-1"
+          className="relative mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-0 sm:rounded-full sm:border sm:border-border sm:bg-muted/60 sm:p-1"
         >
           <span
             aria-hidden
             className={cn(
-              "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-primary shadow-sm transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none",
+              "absolute inset-y-1 left-1 hidden w-[calc(50%-0.25rem)] rounded-full bg-primary shadow-sm transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none sm:block",
               activeTopicIndex < 0 && "opacity-0",
             )}
             style={{
@@ -411,13 +829,13 @@ export function BusinessContactForm({
                   setFormError(null);
                 }}
                 className={cn(
-                  "relative z-10 flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-2 text-center text-sm leading-tight font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                  "relative z-10 flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-3 py-2 text-center text-sm leading-snug font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:border-0",
                   selected
-                    ? "text-primary-foreground"
-                    : "text-foreground hover:text-primary",
+                    ? "bg-primary text-primary-foreground sm:bg-transparent"
+                    : "bg-background text-foreground hover:text-primary sm:bg-transparent",
                 )}
               >
-                <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
+                <Icon className="size-4 shrink-0" aria-hidden />
                 <span>{topicLabel(topic, locale)}</span>
               </button>
             );
@@ -432,28 +850,30 @@ export function BusinessContactForm({
       </fieldset>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold">
+        <SectionTitle icon={UserRound}>
           {bi(locale, { th: "ข้อมูลผู้ติดต่อ", en: "Contact details" })}
-        </h2>
-        <Field
-          id="companyName"
-          name="companyName"
-          label={
-            needsCompany
-              ? bi(locale, {
-                  th: "ชื่อบริษัท / องค์กร",
-                  en: "Company / organization",
-                })
-              : bi(locale, {
-                  th: "ชื่อบริษัท / ร้าน (ถ้ามี)",
-                  en: "Company / shop (optional)",
-                })
-          }
-          autoComplete="organization"
-          required={needsCompany}
-          error={errors.companyName}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
+        </SectionTitle>
+        {isDealer ? null : (
+          <Field
+            id="companyName"
+            name="companyName"
+            label={
+              needsCompany
+                ? bi(locale, {
+                    th: "ชื่อบริษัท / องค์กร",
+                    en: "Company / organization",
+                  })
+                : bi(locale, {
+                    th: "ชื่อบริษัท / ร้าน (ถ้ามี)",
+                    en: "Company / shop (optional)",
+                  })
+            }
+            autoComplete="organization"
+            required={needsCompany}
+            error={errors.companyName}
+          />
+        )}
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
           <Field
             id="name"
             name="name"
@@ -463,47 +883,111 @@ export function BusinessContactForm({
             defaultValue={(user?.user_metadata?.full_name as string) ?? ""}
             error={errors.name}
           />
-          <Field
-            id="jobTitle"
-            name="jobTitle"
-            label={bi(locale, { th: "ตำแหน่ง", en: "Job title" })}
-            autoComplete="organization-title"
-            required={isVisit}
-            placeholder={bi(locale, {
-              th: "เช่น ผู้จัดการฝ่ายจัดซื้อ",
-              en: "e.g. Purchasing manager",
-            })}
-            error={errors.jobTitle}
-          />
+          {isDealer ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="nationality">
+                {bi(locale, { th: "สัญชาติ", en: "Nationality" })}
+                <span className="ml-1 text-destructive">*</span>
+              </Label>
+              <select
+                id="nationality"
+                value={nationality}
+                onChange={(event) => setNationality(event.target.value)}
+                className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] md:text-sm"
+              >
+                {countriesForLocale(locale).map((country) => (
+                  <option key={country.code} value={country.code}>
+                    {locale === "th" ? country.th : country.en}
+                  </option>
+                ))}
+              </select>
+              <FieldError>{errors.nationality}</FieldError>
+            </div>
+          ) : (
+            <Field
+              id="jobTitle"
+              name="jobTitle"
+              label={bi(locale, { th: "ตำแหน่ง", en: "Job title" })}
+              autoComplete="organization-title"
+              required={isVisit}
+              placeholder={bi(locale, {
+                th: "เช่น ผู้จัดการฝ่ายจัดซื้อ",
+                en: "e.g. Purchasing manager",
+              })}
+              error={errors.jobTitle}
+            />
+          )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            id="phone"
-            name="phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            label={bi(locale, { th: "เบอร์โทร", en: "Phone" })}
-            required
-            error={errors.phone}
-          />
-          <Field
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            label={bi(locale, { th: "อีเมล", en: "Email" })}
-            required={!isQuote}
-            defaultValue={user?.email ?? ""}
-            error={errors.email}
-          />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {isDealer ? (
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+            <Field
+              id="jobTitle"
+              name="jobTitle"
+              label={bi(locale, { th: "ตำแหน่ง", en: "Job title" })}
+              autoComplete="organization-title"
+              placeholder={bi(locale, {
+                th: "เช่น ผู้จัดการฝ่ายจัดซื้อ",
+                en: "e.g. Purchasing manager",
+              })}
+              error={errors.jobTitle}
+            />
+            <Field
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              label={bi(locale, {
+                th: "เบอร์โทรผู้ติดต่อ",
+                en: "Contact phone",
+              })}
+              required
+              error={errors.phone}
+            />
+          </div>
+        ) : null}
+        {isDealer ? null : (
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+            <Field
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              label={bi(locale, { th: "เบอร์โทร", en: "Phone" })}
+              required
+              error={errors.phone}
+            />
+            <Field
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              label={bi(locale, { th: "อีเมล", en: "Email" })}
+              required={!isQuote}
+              defaultValue={user?.email ?? ""}
+              error={errors.email}
+            />
+          </div>
+        )}
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          {isDealer ? (
+            <Field
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              label={bi(locale, { th: "อีเมล", en: "Email" })}
+              required
+              defaultValue={user?.email ?? ""}
+              error={errors.email}
+            />
+          ) : null}
           <Field
             id="lineId"
             name="lineId"
             label="LINE ID"
-            required={isVisit}
+            required={isVisit || isDealer}
             error={errors.lineId}
           />
           {isVisit ? (
@@ -522,6 +1006,23 @@ export function BusinessContactForm({
           ) : null}
         </div>
       </section>
+
+      {isDealer ? (
+        <PartnerFields
+          locale={locale}
+          businessTypes={businessTypes}
+          productsSold={productsSold}
+          profileFile={profileFile}
+          errors={errors}
+          onToggleBusiness={(id) =>
+            toggleId(businessTypes, id, setBusinessTypes)
+          }
+          onToggleProduct={(id) => toggleId(productsSold, id, setProductsSold)}
+          onProfileFile={onProfileFile}
+          address={address}
+          onAddressChange={setAddress}
+        />
+      ) : null}
 
       {isQuote ? (
         <div className="space-y-1.5">
@@ -554,12 +1055,12 @@ export function BusinessContactForm({
 
       {isVisit ? (
         <section className="space-y-4 border-t border-border pt-5">
-          <h2 className="text-sm font-semibold">
+          <SectionTitle icon={Factory}>
             {bi(locale, {
               th: "สถานที่และรอบเยี่ยมชม",
               en: "Visit date and production lines",
             })}
-          </h2>
+          </SectionTitle>
           <p className="text-xs text-muted-foreground">
             {bi(locale, {
               th: "โรงงาน WP ALL มี 3 สายผลิต — เลือกได้มากกว่า 1 ที่ หรือไปทั้ง 3 ที่",
@@ -581,7 +1082,7 @@ export function BusinessContactForm({
               {bi(locale, { th: "ไปทั้ง 3 ที่", en: "Visit all 3 lines" })}
             </span>
           </button>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
             {VISIT_SITES.map((site) => {
               const checked = visitSites.includes(site.id);
               return (
@@ -616,7 +1117,7 @@ export function BusinessContactForm({
               {bi(locale, { th: "เลือกรอบเยี่ยมชม", en: "Session" })}
               <span className="ml-1 text-destructive">*</span>
             </legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2 [&>*]:min-w-0">
               {(["morning", "evening"] as const).map((value) => (
                 <button
                   key={value}
@@ -642,7 +1143,7 @@ export function BusinessContactForm({
             </div>
           </fieldset>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             <Field
               id="visitDate"
               name="visitDate"
@@ -683,7 +1184,7 @@ export function BusinessContactForm({
               id="purpose"
               name="purpose"
               defaultValue=""
-              className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] sm:h-9 md:text-sm"
+              className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] md:text-sm"
             >
               <option value="" disabled>
                 {bi(locale, {
@@ -717,40 +1218,132 @@ export function BusinessContactForm({
         </section>
       ) : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="message">
-          {bi(locale, { th: "รายละเอียด", en: "Details" })}
-          {inquiryType === "other" ? (
-            <span className="ml-1 text-destructive">*</span>
-          ) : (
-            <span className="ml-1 text-xs font-normal text-muted-foreground">
-              {bi(locale, { th: "(ไม่บังคับ)", en: "(optional)" })}
-            </span>
-          )}
-        </Label>
-        <Textarea
-          id="message"
-          name="message"
-          rows={4}
-          placeholder={
-            isVisit
-              ? bi(locale, {
-                  th: "เช่น ต้องการล่าม มีผู้สูงอายุร่วมเยี่ยมชม",
-                  en: "e.g. need an interpreter, guests with mobility needs",
-                })
-              : isQuote
+      {isDealer ? (
+        <section className="space-y-4 border-t border-border pt-5">
+          <SectionTitle icon={FileText}>
+            {bi(locale, { th: "เอกสารเพิ่มเติม", en: "Extra documents" })}
+          </SectionTitle>
+          <div className="space-y-1.5">
+            <Label htmlFor="documentFiles">
+              {bi(locale, {
+                th: "ภพ.20 / เอกสารนิติบุคคล",
+                en: "VAT certificate / company documents",
+              })}
+              <span className="ml-1 text-destructive">*</span>
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {bi(locale, {
+                th: "เช่น ภพ.20 หนังสือรับรองบริษัท หรือเอกสารเกี่ยวกับนิติบุคคล ต้องแนบอย่างน้อย 1 ไฟล์ สูงสุด 5 ไฟล์",
+                en: "For example a VAT certificate or company papers. At least 1 file, up to 5.",
+              })}
+            </p>
+            {documentFiles.length < 5 ? (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:border-primary/40">
+                <Paperclip
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+                <span className="min-w-0 leading-5">
+                  {bi(locale, {
+                    th: "เลือกไฟล์ JPG, PNG, WEBP หรือ PDF (ทุกไฟล์รวมกันไม่เกิน 3MB)",
+                    en: "JPG, PNG, WEBP, or PDF (3MB total for all files)",
+                  })}
+                </span>
+                <input
+                  id="documentFiles"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="sr-only"
+                  onChange={(event) => {
+                    void addDocumentFiles(event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+            ) : null}
+            {documentFiles.length > 0 ? (
+              <ul className="space-y-2">
+                {documentFiles.map((file, index) => (
+                  <li
+                    key={`${file.name}-${file.size}-${index}`}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-3 text-sm"
+                  >
+                    <span className="min-w-0 truncate">{file.name}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 font-medium text-primary underline"
+                      onClick={() => removeDocumentFile(index)}
+                    >
+                      {bi(locale, { th: "เอาออก", en: "Remove" })}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <FieldError>{errors.documentFiles}</FieldError>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="message">
+              {bi(locale, { th: "หมายเหตุ", en: "Note" })}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                {bi(locale, { th: "(ไม่บังคับ)", en: "(optional)" })}
+              </span>
+            </Label>
+            <Textarea
+              id="message"
+              name="message"
+              rows={4}
+              placeholder={bi(locale, {
+                th: "ช่วงเวลาที่สะดวกให้ติดต่อกลับ หรือข้อมูลเพิ่มเติม",
+                en: "A good time to call back, or anything else we should know",
+              })}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {isDealer ? null : (
+        <div className="space-y-1.5">
+          <Label htmlFor="message">
+            {bi(locale, { th: "รายละเอียด", en: "Details" })}
+            {inquiryType === "other" ? (
+              <span className="ml-1 text-destructive">*</span>
+            ) : (
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
+                {bi(locale, { th: "(ไม่บังคับ)", en: "(optional)" })}
+              </span>
+            )}
+          </Label>
+          <Textarea
+            id="message"
+            name="message"
+            rows={4}
+            placeholder={
+              isVisit
                 ? bi(locale, {
-                    th: "ขนาดหน้าต่าง (กว้าง × สูง) จำนวนบาน ห้องที่ติดตั้ง พื้นที่ติดตั้ง",
-                    en: "Window sizes (width × height), number of windows, room, installation area…",
+                    th: "เช่น ต้องการล่าม มีผู้สูงอายุร่วมเยี่ยมชม",
+                    en: "e.g. need an interpreter, guests with mobility needs",
                   })
-                : bi(locale, {
-                    th: "บอกโปรเจกต์ จำนวนสาขา ช่วงเวลาที่ต้องการติดต่อกลับ",
-                    en: "Project size, number of sites, when to call back…",
-                  })
-          }
-        />
-        <FieldError>{errors.message}</FieldError>
-      </div>
+                : isDealer
+                  ? bi(locale, {
+                      th: "ช่วงเวลาที่สะดวกให้ติดต่อกลับ หรือข้อมูลเพิ่มเติม",
+                      en: "A good time to call back, or anything else we should know",
+                    })
+                  : isQuote
+                    ? bi(locale, {
+                        th: "ขนาดหน้าต่าง (กว้าง × สูง) จำนวนบาน ห้องที่ติดตั้ง พื้นที่ติดตั้ง",
+                        en: "Window sizes (width × height), number of windows, room, installation area…",
+                      })
+                    : bi(locale, {
+                        th: "บอกโปรเจกต์ จำนวนสาขา ช่วงเวลาที่ต้องการติดต่อกลับ",
+                        en: "Project size, number of sites, when to call back…",
+                      })
+            }
+          />
+          <FieldError>{errors.message}</FieldError>
+        </div>
+      )}
 
       {inquiryType === "dealer" && COMMERCE_ENABLED ? (
         <p className="rounded-xl bg-muted/70 px-3 py-2.5 text-sm text-muted-foreground">
@@ -806,6 +1399,11 @@ export function BusinessContactForm({
             th: "ส่งคำขอนัดเยี่ยมชม",
             en: "Request a factory visit",
           })
+        ) : isDealer ? (
+          bi(locale, {
+            th: "ส่งข้อมูลสมัครพาร์ตเนอร์",
+            en: "Send partner application",
+          })
         ) : (
           bi(locale, { th: "ส่งข้อความถึงเรา", en: "Send message" })
         )}
@@ -853,5 +1451,304 @@ function Field({
       />
       <FieldError id={errorId}>{error}</FieldError>
     </div>
+  );
+}
+
+type UploadPayload = {
+  name: string;
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  dataBase64: string;
+};
+
+async function toUploadPayload(file: File): Promise<UploadPayload> {
+  return {
+    name: file.name,
+    mimeType: file.type as UploadPayload["mimeType"],
+    dataBase64: await readFileBase64(file),
+  };
+}
+
+function readFileBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function SectionTitle({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <h2 className="flex items-center gap-2 text-sm font-semibold">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <Icon className="size-4" aria-hidden />
+      </span>
+      {children}
+    </h2>
+  );
+}
+
+function ChoiceButton({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm leading-snug font-medium",
+        selected
+          ? "border-primary bg-primary/8"
+          : "border-border bg-white hover:border-primary/40",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-5 shrink-0 items-center justify-center rounded-[4px] border",
+          selected
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-input bg-white",
+        )}
+      >
+        {selected ? <Check className="size-3.5" strokeWidth={3} /> : null}
+      </span>
+      {children}
+    </button>
+  );
+}
+
+function PartnerFields({
+  locale,
+  businessTypes,
+  productsSold,
+  profileFile,
+  errors,
+  onToggleBusiness,
+  onToggleProduct,
+  onProfileFile,
+  address,
+  onAddressChange,
+}: {
+  locale: Locale;
+  businessTypes: string[];
+  productsSold: string[];
+  profileFile: File | null;
+  errors: FieldErrors;
+  onToggleBusiness: (id: string) => void;
+  onToggleProduct: (id: string) => void;
+  onProfileFile: (file: File | null) => void;
+  address: CatalogAddress;
+  onAddressChange: (next: CatalogAddress) => void;
+}) {
+  return (
+    <>
+      <section className="space-y-4 border-t border-border pt-5">
+        <SectionTitle icon={Building2}>
+          {bi(locale, { th: "ข้อมูลธุรกิจ", en: "Business" })}
+        </SectionTitle>
+        <Field
+          id="companyName"
+          name="companyName"
+          label={bi(locale, {
+            th: "ชื่อบริษัท / ร้านค้า / แบรนด์",
+            en: "Company / shop / brand",
+          })}
+          autoComplete="organization"
+          required
+          error={errors.companyName}
+        />
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <Field
+            id="taxId"
+            name="taxId"
+            inputMode="numeric"
+            label={bi(locale, {
+              th: "เลขนิติบุคคล หรือเลขบัตรประชาชน",
+              en: "Tax ID or national ID",
+            })}
+            placeholder="1-2345-67890-12-3"
+            required
+            error={errors.taxId}
+          />
+          <Field
+            id="officePhone"
+            name="officePhone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            label={bi(locale, { th: "เบอร์โทรออฟฟิศ", en: "Office phone" })}
+            error={errors.officePhone}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-border pt-5">
+        <SectionTitle icon={MapPin}>
+          {bi(locale, { th: "ที่อยู่", en: "Address" })}
+        </SectionTitle>
+        <p className="text-xs text-muted-foreground">
+          {bi(locale, {
+            th: "เลือกประเทศ แล้วไล่ลงไปจนถึงตำบล",
+            en: "Choose the country, then the area below it.",
+          })}
+        </p>
+        <PartnerAddressFields
+          locale={locale}
+          value={address}
+          errors={errors}
+          onChange={onAddressChange}
+        />
+      </section>
+
+      <section className="space-y-4 border-t border-border pt-5">
+        <Field
+          id="website"
+          name="website"
+          label={bi(locale, {
+            th: "เว็บไซต์ / โซเชียล",
+            en: "Website / social",
+          })}
+          placeholder={bi(locale, {
+            th: "เช่น facebook.com/ร้าน หรือ @line",
+            en: "e.g. facebook.com/shop or @line",
+          })}
+          error={errors.website}
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="profileFile">
+            {bi(locale, {
+              th: "นามบัตร / Profile / Proposal",
+              en: "Business card / profile",
+            })}
+            <span className="ml-1 text-destructive">*</span>
+          </Label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:border-primary/40">
+            <Paperclip
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden
+            />
+            <span className="min-w-0 leading-5">
+              {profileFile
+                ? profileFile.name
+                : bi(locale, {
+                    th: "เลือกไฟล์ JPG, PNG, WEBP หรือ PDF (ทุกไฟล์รวมกันไม่เกิน 3MB)",
+                    en: "JPG, PNG, WEBP, or PDF (3MB total for all files)",
+                  })}
+            </span>
+            <input
+              id="profileFile"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              className="sr-only"
+              onChange={(event) => {
+                void onProfileFile(event.target.files?.[0] ?? null);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {profileFile ? (
+            <button
+              type="button"
+              className="text-sm font-medium text-primary underline"
+              onClick={() => void onProfileFile(null)}
+            >
+              {bi(locale, { th: "เอาไฟล์ออก", en: "Remove file" })}
+            </button>
+          ) : null}
+          <FieldError>{errors.profileFile}</FieldError>
+        </div>
+        <div className="space-y-3">
+          <p className="text-sm font-medium">
+            {bi(locale, { th: "ลักษณะธุรกิจ", en: "Business type" })}
+            <span className="ml-1 text-destructive">*</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {bi(locale, {
+              th: "เลือกได้มากกว่า 1 ข้อ",
+              en: "Choose all that apply",
+            })}
+          </p>
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 [&>*]:min-w-0">
+            {PARTNER_BUSINESS_TYPES.map((item) => (
+              <ChoiceButton
+                key={item.id}
+                selected={businessTypes.includes(item.id)}
+                onClick={() => onToggleBusiness(item.id)}
+              >
+                {bi(locale, item.label)}
+              </ChoiceButton>
+            ))}
+          </div>
+          <FieldError>{errors.businessTypes}</FieldError>
+          {businessTypes.includes("other") ? (
+            <Field
+              id="businessTypeOther"
+              name="businessTypeOther"
+              label={bi(locale, {
+                th: "ระบุลักษณะธุรกิจ",
+                en: "Other business type",
+              })}
+              required
+              error={errors.businessTypeOther}
+            />
+          ) : null}
+        </div>
+
+        <div className="space-y-3">
+          <p className="text-sm font-medium">
+            {bi(locale, {
+              th: "สินค้าหลักที่ขาย",
+              en: "Main products you sell",
+            })}
+            <span className="ml-1 text-destructive">*</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {bi(locale, {
+              th: "เลือกได้มากกว่า 1 ข้อ",
+              en: "Choose all that apply",
+            })}
+          </p>
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 [&>*]:min-w-0">
+            {PARTNER_PRODUCTS.map((item) => (
+              <ChoiceButton
+                key={item.id}
+                selected={productsSold.includes(item.id)}
+                onClick={() => onToggleProduct(item.id)}
+              >
+                {bi(locale, item.label)}
+              </ChoiceButton>
+            ))}
+          </div>
+          <FieldError>{errors.productsSold}</FieldError>
+          {productsSold.includes("other") ? (
+            <Field
+              id="productsSoldOther"
+              name="productsSoldOther"
+              label={bi(locale, { th: "ระบุสินค้า", en: "Other products" })}
+              required
+              error={errors.productsSoldOther}
+            />
+          ) : null}
+        </div>
+      </section>
+    </>
   );
 }

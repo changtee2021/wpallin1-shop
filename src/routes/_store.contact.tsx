@@ -114,7 +114,7 @@ function ContactPage() {
   return (
     <>
       <section className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-7xl px-4 pt-14 pb-12 sm:px-6 lg:px-8 lg:pt-20">
+        <div className="mx-auto max-w-7xl px-4 pt-8 pb-8 sm:px-6 sm:pt-14 sm:pb-12 lg:px-8 lg:pt-20">
           <SectionHeading
             as="h1"
             kicker={t("nav.contact")}
@@ -124,8 +124,8 @@ function ContactPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl items-start gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16 lg:px-8 lg:py-16">
-        <div className="rounded-sm border border-border bg-background p-5 sm:p-8">
+      <section className="mx-auto grid max-w-7xl items-start gap-10 px-4 py-8 sm:gap-12 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16 lg:px-8 lg:py-16">
+        <div className="min-w-0 rounded-sm border border-border bg-background p-4 sm:p-8">
           <BusinessContactForm
             key={`${initialTopic ?? "default"}-${search.product ?? ""}`}
             initialTopic={initialTopic}
@@ -133,7 +133,7 @@ function ContactPage() {
           />
         </div>
 
-        <aside className="space-y-8 lg:sticky lg:top-28">
+        <aside className="min-w-0 space-y-8 lg:sticky lg:top-28">
           <div>
             <p className="brand-kicker text-muted-foreground">
               {enText(locale, "Talk to us now")}
@@ -184,7 +184,7 @@ function ContactPage() {
             <p className="brand-kicker text-muted-foreground">
               {siteConfig.salesLabelEn}
             </p>
-            <ul className="mt-3 grid grid-cols-2 gap-x-4">
+            <ul className="mt-3 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               {siteConfig.salesPhones.map((phone, index) => (
                 <li key={phone.tel}>
                   <a
@@ -201,16 +201,16 @@ function ContactPage() {
             </ul>
           </div>
 
-          <div className="flex items-start gap-4">
+          <div className="flex items-center gap-3 sm:items-start sm:gap-4">
             <img
               src={siteConfig.lineQrSrc}
               alt={`LINE ${siteConfig.lineId}`}
               width={96}
               height={96}
               loading="lazy"
-              className="size-24 rounded-sm border border-border bg-white object-cover"
+              className="size-24 shrink-0 border border-border bg-white object-contain"
             />
-            <p className="text-sm leading-6 text-muted-foreground">
+            <p className="min-w-0 text-sm leading-6 text-muted-foreground">
               {pick({
                 th: "สแกนเพื่อแอด LINE แล้วส่งรูปหน้างานหรือขนาดหน้าต่างให้เราได้เลย",
                 en: "Scan to add us on LINE, then send photos of the site or your window sizes.",

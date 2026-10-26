@@ -70,8 +70,10 @@ Verify domain in Resend + SPF/DKIM/DMARC before go-live.
 | `WEB_QUOTE_OWNER_USER_ID`         | —       | Staff user UUID that owns guest quote requests (`quotations.user_id` is NOT NULL). Unset = guest quotes stay in `audit_logs` only, LINE alert still sent |
 | `LINE_STAFF_CHANNEL_ACCESS_TOKEN` | —       | LINE Messaging API channel token used to push new enquiries to staff                                                                                     |
 | `LINE_STAFF_TARGET_ID`            | —       | LINE user/group ID that receives the push (bot must be in the group)                                                                                     |
+| `VITE_LINE_LIFF_ID`               | —       | LIFF app ID for `/liff/partners`. The card's "ดูรายละเอียด" button is hidden while unset                                                                   |
+| `LINE_LOGIN_CHANNEL_ID`           | —       | LINE Login channel that owns the LIFF app; used to verify LIFF ID tokens server-side                                                                     |
 
-Contact form flow (`src/services/contact.service.ts`): every business enquiry pushes a LINE message; topic `quote` also creates a draft quotation visible in `/admin/quotations` (source `web_quote_request`).
+Contact form flow (`src/services/contact.service.ts`): every business enquiry pushes a LINE message; topic `quote` also creates a draft quotation visible in `/admin/quotations` (source `web_quote_request`). Topics `dealer` and `factory-visit` are saved to `wpall_retail.partner_inquiries` and posted as a Flex card; the card opens `/liff/partners`, which only members of the `LINE_STAFF_TARGET_ID` group can read. The LIFF endpoint URL is `<site>/liff/partners`, and the LINE Login channel must sit under the same provider as the Messaging API channel so user IDs match for the group check.
 
 wpallin1-shop does not call backoffice production-intake directly; cross-app webhooks are documented in WP GROUP rules for other apps.
 
