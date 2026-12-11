@@ -36,7 +36,11 @@ function StoreLayout() {
             "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0",
         )}
       >
-        <div className={cn(isDealerRegister && "hidden lg:block")}>
+        <div
+          className={cn(
+            (isDealerRegister || isFullChat) && "hidden lg:block",
+          )}
+        >
           {shopChrome ? <ShopHeader /> : <StorefrontHeader />}
         </div>
         <main
