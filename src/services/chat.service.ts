@@ -269,11 +269,11 @@ export async function listConversationMessages(
     .from("chat_messages")
     .select("*")
     .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: false })
     .limit(limit);
 
   if (error) throw new Error(error.message);
-  return (data ?? []).map(mapMessage);
+  return (data ?? []).map(mapMessage).reverse();
 }
 
 export async function insertChatMessage(

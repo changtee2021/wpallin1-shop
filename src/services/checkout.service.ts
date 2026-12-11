@@ -12,6 +12,10 @@ import {
 } from "@/services/cart.service";
 import { getProductById } from "@/services/catalog.service";
 import {
+  needsWscSizeQuote,
+  quoteWscCustomLine,
+} from "@/services/wsc-custom-quote.service";
+import {
   incrementCouponUsage,
   releaseCouponUsage,
 } from "@/services/coupon.service";
@@ -150,13 +154,7 @@ export async function placeOrder(
       (item.config_snapshot as { options?: Record<string, string> } | null)
         ?.options ?? {}
     );
-    if (
-      product.productType === "custom" &&
-      product.optionGroups.some((group) => group.groupKey === "width_mm")
-    ) {
-      const { quoteWscCustomLine } = await import(
-        "@/services/wsc-custom-quote.service"
-      );
+    if (needsWscSizeQuote(product.sku, product.optionGroups)) {
       const quote = await quoteWscCustomLine(supabase, userId, {
         productId: product.id,
         sku: product.sku,
@@ -166,9 +164,10 @@ export async function placeOrder(
       });
       const widthCm = quote.widthMm / 10;
       const heightCm = quote.heightMm / 10;
+      const optionText = Object.values(quote.optionLabels).filter(Boolean).join(" · ");
       orderItems.push({
         product_id: item.product_id,
-        product_name: `${product.name} · ${widthCm}×${heightCm} ซม.`.slice(0, 200),
+        product_name: `${product.name} · ${widthCm}×${heightCm} ซม.${optionText ? ` · ${optionText}` : ""}`.slice(0, 200),
         sku: product.sku,
         qty: Number(item.qty),
         unit_price: quote.unitPrice,
@@ -190,9 +189,22 @@ export async function placeOrder(
       item.product_id,
     );
     const lineTotal = Math.round(Number(item.qty) * unitPrice * 100) / 100;
+    const snap = item.config_snapshot as {
+      optionLabels?: Record<string, string>;
+      groupLabels?: Record<string, string>;
+    } | null;
+    const optionText = Object.entries(snap?.optionLabels ?? {})
+      .map(([key, label]) => {
+        const group = snap?.groupLabels?.[key];
+        return group ? `${group} ${label}` : label;
+      })
+      .filter(Boolean)
+      .join(" · ");
     orderItems.push({
       product_id: item.product_id,
-      product_name: product.name,
+      product_name: optionText
+        ? `${product.name} · ${optionText}`.slice(0, 200)
+        : product.name,
       sku: product.sku,
       qty: Number(item.qty),
       unit_price: unitPrice,

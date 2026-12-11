@@ -37,7 +37,7 @@ export function linkifyChatBody(text: string): Piece[] {
 }
 
 function resolveChatHref(path: string): string {
-  if (path === "/configurator") return "/shop/custom";
+  if (path === "/configurator" || path.startsWith("/configurator/")) return "/shop/custom";
   return path;
 }
 

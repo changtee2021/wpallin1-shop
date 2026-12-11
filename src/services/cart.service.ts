@@ -10,6 +10,7 @@ import {
 import { calcCartSubtotal, calcLineTotal } from "@/domain/pricing";
 import { COMMERCE_ENABLED } from "@/lib/features";
 import { getProductById } from "@/services/catalog.service";
+import { needsWscSizeQuote } from "@/services/wsc-custom-quote.service";
 import { ensureShopProduct, masterCartImages } from "@/services/master-catalog.service";
 import { listProductOptionGroups } from "@/services/product-options.service";
 import {
@@ -259,8 +260,11 @@ async function refreshCartTierPrices(
     .eq("cart_id", cartId);
 
   for (const row of rows ?? []) {
-    const sized = (row.config_snapshot as { options?: { width_mm?: string } } | null)
-      ?.options?.width_mm;
+    const snap = row.config_snapshot as {
+      options?: { width_mm?: string; order_width_cm?: string };
+      wsc?: unknown;
+    } | null;
+    const sized = snap?.options?.width_mm || snap?.options?.order_width_cm || snap?.wsc;
     if (!row.product_id || row.configuration_id || sized) continue;
     const unitPrice = await resolveProductUnitPrice(
       supabase,
@@ -355,13 +359,11 @@ export async function addToCart(
   );
   if (qtyErr) throw new Error(qtyErr);
 
-  const customSized = optionGroups.some(
-    (group) => group.groupKey === "width_mm",
-  );
+  const customSized = needsWscSizeQuote(product.sku, optionGroups);
   let unitPrice: number;
   let lineTotal: number;
   let pricedSnapshot = configSnapshot;
-  if (product.productType === "custom" && customSized) {
+  if (customSized) {
     if (!ctx.userId) throw new Error("กรุณาเข้าสู่ระบบก่อนสั่งสินค้าสั่งทำ");
     const { quoteWscCustomLine } = await import(
       "@/services/wsc-custom-quote.service"
@@ -375,8 +377,36 @@ export async function addToCart(
     });
     unitPrice = quote.unitPrice;
     lineTotal = quote.lineTotal;
+    const sewingLabels: Record<string, string> = {};
+    const sewingGroups: Record<string, string> = {};
+    if (selectedOptions.order_width_cm) {
+      sewingLabels.order_width_cm = `${selectedOptions.order_width_cm} ซม.`;
+      sewingGroups.order_width_cm = "กว้าง";
+    }
+    if (selectedOptions.order_height_cm) {
+      sewingLabels.order_height_cm = `${selectedOptions.order_height_cm} ซม.`;
+      sewingGroups.order_height_cm = "สูง";
+    }
+    if (selectedOptions.sewing_type) {
+      sewingLabels.sewing_type = selectedOptions.sewing_type;
+      sewingGroups.sewing_type = "แบบ";
+    }
+    if (selectedOptions.style) {
+      sewingLabels.style = selectedOptions.style;
+      sewingGroups.style = "การเปิด";
+    }
+    if (selectedOptions.fabric) {
+      sewingLabels.fabric = selectedOptions.fabric;
+      sewingGroups.fabric = "รหัสผ้า";
+    }
+    if (selectedOptions.fabric_width) {
+      sewingLabels.fabric_width = `${selectedOptions.fabric_width} ซม.`;
+      sewingGroups.fabric_width = "หน้าผ้า";
+    }
     pricedSnapshot = {
       ...configSnapshot,
+      optionLabels: { ...configSnapshot.optionLabels, ...sewingLabels },
+      groupLabels: { ...configSnapshot.groupLabels, ...sewingGroups },
       wsc: {
         width_mm: quote.widthMm,
         height_mm: quote.heightMm,

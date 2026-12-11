@@ -235,5 +235,7 @@ export function ChatMessageList({
 function messageMatches(message: ChatMessageDto, needle: string): boolean {
   if (message.body.toLowerCase().includes(needle)) return true;
   const files = message.metadata?.attachments ?? [];
-  return files.some((file) => file.fileName.toLowerCase().includes(needle));
+  if (files.some((file) => file.fileName.toLowerCase().includes(needle))) return true;
+  const cards = message.metadata?.productCards ?? [];
+  return cards.some((card) => card.name.toLowerCase().includes(needle));
 }

@@ -31,8 +31,24 @@ function taxDigits(value: unknown) {
 }
 
 function limitsFor(sku: string) {
-  if (sku === "WSC-SF-BLIND-WOOD") return { widthMin: 45, heightMin: 50 };
-  return { widthMin: 40, heightMin: 30 };
+  if (sku === "WSC-SF-BLIND-WOOD") {
+    return { widthMin: 45, heightMin: 50, widthMax: WIDTH_MAX_CM, heightMax: HEIGHT_MAX_CM };
+  }
+  if (sku.toUpperCase() === "CTM-SF-SEWING") {
+    return { widthMin: 80, heightMin: 50, widthMax: 1200, heightMax: 290 };
+  }
+  return { widthMin: 40, heightMin: 30, widthMax: WIDTH_MAX_CM, heightMax: HEIGHT_MAX_CM };
+}
+
+/** Wood blinds use width_mm groups. Sewing stores centimetres on the snapshot. */
+export function needsWscSizeQuote(
+  sku: string | null | undefined,
+  groups: Array<{ groupKey: string }>,
+): boolean {
+  return (
+    (sku ?? "").toUpperCase() === "CTM-SF-SEWING" ||
+    groups.some((group) => group.groupKey === "width_mm")
+  );
 }
 
 function centimeters(selected: SelectedProductOptions, key: string) {
@@ -110,11 +126,11 @@ export async function quoteWscCustomLine(
   if (widthCm == null || heightCm == null) {
     throw new Error("ใส่ความกว้างและความสูงเป็นเซนติเมตร");
   }
-  if (widthCm < limits.widthMin || widthCm > WIDTH_MAX_CM) {
-    throw new Error(`ความกว้างต้องอยู่ระหว่าง ${limits.widthMin} ถึง ${WIDTH_MAX_CM} ซม.`);
+  if (widthCm < limits.widthMin || widthCm > limits.widthMax) {
+    throw new Error(`ความกว้างต้องอยู่ระหว่าง ${limits.widthMin} ถึง ${limits.widthMax} ซม.`);
   }
-  if (heightCm < limits.heightMin || heightCm > HEIGHT_MAX_CM) {
-    throw new Error(`ความสูงต้องอยู่ระหว่าง ${limits.heightMin} ถึง ${HEIGHT_MAX_CM} ซม.`);
+  if (heightCm < limits.heightMin || heightCm > limits.heightMax) {
+    throw new Error(`ความสูงต้องอยู่ระหว่าง ${limits.heightMin} ถึง ${limits.heightMax} ซม.`);
   }
   const qty = Math.max(1, Math.round(input.qty));
   const widthMm = Math.round(widthCm * 10);
@@ -137,6 +153,12 @@ export async function quoteWscCustomLine(
     optionLabels[group.groupLabel] = choice?.label ?? picked;
     if (!choice?.id) continue;
     attributes[group.groupKey] = choice.id;
+  }
+  if (input.selected.sewing_type) optionLabels["แบบ"] = input.selected.sewing_type;
+  if (input.selected.style) optionLabels["การเปิด"] = input.selected.style;
+  if (input.selected.fabric) optionLabels["รหัสผ้า"] = input.selected.fabric;
+  if (input.selected.fabric_width) {
+    optionLabels["หน้าผ้า"] = `${input.selected.fabric_width} ซม.`;
   }
 
   const db = erpAdmin();

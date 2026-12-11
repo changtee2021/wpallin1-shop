@@ -34,8 +34,13 @@ const HANDOFF_KEYWORDS = [
   "agent",
 ];
 
-const ORDER_TRACK_RE =
-  /ออเดอร์|คำสั่งซื้อ|สถานะ|ติดตาม|พัสดุ|ส่งหรือยัง|ส่งยัง|ของถึง|เลขพัสดุ|order|track/i;
+function isOrderStatusQuestion(message: string): boolean {
+  const q = message.toLowerCase();
+  if (/ออเดอร์|คำสั่งซื้อ|เลขพัสดุ|ส่งหรือยัง|ส่งยัง|ของถึง|ติดตาม/.test(q)) {
+    return true;
+  }
+  return /\b(order status|order number|tracking|track my order|where is my order)\b/.test(q);
+}
 
 const ORDER_STATUS_TH: Record<string, string> = {
   pending_payment: "รอชำระเงิน",
@@ -211,8 +216,15 @@ async function draftBotReply(
     };
   }
 
-  // 1) Order tracking using the signed-in user's real orders
-  if (ORDER_TRACK_RE.test(input.userMessage)) {
+  const faqItems = await loadFaqItems(supabase);
+  const faqHit =
+    matchFaq(input.userMessage, faqItems) ??
+    (faqItems === DEFAULT_FAQ
+      ? null
+      : matchFaq(input.userMessage, DEFAULT_FAQ));
+
+  // Order tracking only when the message is about an order and no FAQ fits.
+  if (isOrderStatusQuestion(input.userMessage) && !faqHit) {
     if (input.userId) {
       const summary = await getOrderStatusSummary(supabase, input.userId);
       if (summary) {
@@ -236,14 +248,7 @@ async function draftBotReply(
     };
   }
 
-  const faqItems = await loadFaqItems(supabase);
-  const faqHit =
-    matchFaq(input.userMessage, faqItems) ??
-    (faqItems === DEFAULT_FAQ
-      ? null
-      : matchFaq(input.userMessage, DEFAULT_FAQ));
-
-  // 2) Open product search for ALL users (no spend paywall)
+  // Open product search for ALL users (no spend paywall)
   const productSearchFallback = async (): Promise<ChatProductCard[]> => {
     const asked = input.userMessage.trim();
     if (asked.length < 2) return [];
@@ -385,11 +390,10 @@ function asAssistant(body: string, emoji?: string): string {
     .replaceAll("นะครับ", "นะคะ")
     .replaceAll("ครับ", "ค่ะ");
   const trimmed = text.trimEnd();
-  if (
-    !trimmed.includes("\n") &&
-    !trimmed.includes("ค่ะ") &&
-    !trimmed.includes("นะคะ")
-  ) {
+  const latin = trimmed.match(/[A-Za-z]/g)?.length ?? 0;
+  const thai = trimmed.match(/[\u0E00-\u0E7F]/g)?.length ?? 0;
+  const alreadyPolite = /ค่ะ|นะคะ|คะ\s*$/.test(trimmed);
+  if (!trimmed.includes("\n") && !alreadyPolite && thai >= latin) {
     text = `${trimmed.replace(/[.\s]+$/, "")}ค่ะ`;
   }
   if (!emoji || /\p{Extended_Pictographic}/u.test(text)) return text;

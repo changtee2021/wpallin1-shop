@@ -88,7 +88,9 @@ const chatCtxSchema = z.object({
   guestSessionId: guestSessionSchema.optional(),
   conversationId: z.string().uuid().optional(),
   context: contextSchema,
-  locale: z.enum(["th", "en"]).optional(),
+  locale: z
+    .enum(["th", "en", "my", "lo", "km", "vi", "zh-hans", "zh-hant"])
+    .optional(),
 });
 
 async function loadOrCreateSession(
@@ -874,7 +876,7 @@ export const toggleChatMessageLike = createServerFn({ method: "POST" })
     const supabase = await getAdminClient();
     const conv = await getConversationById(supabase, data.conversationId);
     if (!conv) throw new Error("ไม่พบห้องแชท");
-    assertConversationAccess(conv, {
+    await assertConversationAccess(supabase, conv, {
       userId: context.userId,
       guestSessionId: data.guestSessionId,
     });
@@ -923,7 +925,7 @@ export const unsendChatMessage = createServerFn({ method: "POST" })
     const supabase = await getAdminClient();
     const conv = await getConversationById(supabase, data.conversationId);
     if (!conv) throw new Error("ไม่พบห้องแชท");
-    assertConversationAccess(conv, {
+    await assertConversationAccess(supabase, conv, {
       userId: context.userId,
       guestSessionId: data.guestSessionId,
     });
