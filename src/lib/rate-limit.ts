@@ -7,7 +7,10 @@ type RateLimitOptions = {
 };
 
 type EnforceRateLimitOptions = RateLimitOptions & {
-  /** When true (default in production), missing Redis rejects the request. */
+  /**
+   * When true, missing Redis rejects the request in production.
+   * Default is false: Upstash is optional (WAF covers abuse until Redis is set).
+   */
   requiredInProduction?: boolean;
 };
 
@@ -63,7 +66,7 @@ export async function enforceRateLimit(
   identifier: string,
   options: EnforceRateLimitOptions = { requests: 5, window: "1 m" },
 ): Promise<void> {
-  const { requiredInProduction = true, ...limiterOptions } = options;
+  const { requiredInProduction = false, ...limiterOptions } = options;
   const limiter = getLimiter(limiterOptions);
 
   if (!limiter) {

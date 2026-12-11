@@ -896,6 +896,7 @@ export const submitContactForm = createServerFn({ method: "POST" })
       await enforceRateLimit("contact-form", rateKey, {
         requests: 5,
         window: "10 m",
+        requiredInProduction: false,
       });
     } catch (err) {
       if (err instanceof RateLimitError) {
