@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowUpRight, LayoutGrid, ShoppingCart, SwatchBook } from "lucide-react";
+import { ArrowUpRight, LayoutGrid, MessageCircle, ShoppingCart, SwatchBook } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AccountMenuButton } from "@/components/account/account-menu-button";
@@ -63,6 +63,10 @@ export function ShopHeader() {
     select: (location) =>
       location.pathname === "/shop" && location.searchStr.includes("browse=all"),
   });
+  const onChat = useLocation({
+    select: (location) =>
+      location.pathname === "/chat" || location.pathname.startsWith("/chat/"),
+  });
   const floating = useScrolledPast(24);
 
   return (
@@ -115,6 +119,17 @@ export function ShopHeader() {
               {user ? (
                 <NotificationBell triggerClassName={iconButtonClass} />
               ) : null}
+              <Link
+                to="/chat"
+                aria-label="แชท"
+                aria-current={onChat ? "page" : undefined}
+                className={cn(
+                  "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 active:bg-white/15 lg:hidden",
+                  onChat && "bg-white/15",
+                )}
+              >
+                <MessageCircle className="size-5" aria-hidden />
+              </Link>
               <ShopSearchDialog />
               <Link
                 to="/shop"

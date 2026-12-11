@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { LayoutDashboard, User } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AppMoreSheet } from "@/components/layout/app-more-sheet";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/hooks/use-cart";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/hooks/use-app-nav";
 import { useAuth } from "@/hooks/use-auth";
 import { useT } from "@/i18n";
+import { fetchAccountProfileCached } from "@/lib/account-profile-cache";
 import { cn } from "@/lib/utils";
 
 function BottomNavLink({
@@ -60,6 +62,42 @@ function BottomNavLink({
   );
 }
 
+function AccountNavPhoto() {
+  const { user, session } = useAuth();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    void fetchAccountProfileCached(session)
+      .then((profile) => {
+        if (!cancelled) setAvatarUrl(profile.avatarUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setAvatarUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  if (!user) return <User className="size-5" aria-hidden />;
+
+  const meta = user.user_metadata as { full_name?: string; picture?: string };
+  const src = avatarUrl || meta.picture || null;
+  const name = meta.full_name || user.email || "บัญชี";
+  const initials = (name[0] ?? "U").toUpperCase();
+
+  return (
+    <Avatar className="size-6 ring-1 ring-border">
+      {src ? <AvatarImage src={src} alt="" /> : null}
+      <AvatarFallback className="bg-primary/15 text-[10px] font-semibold text-primary">
+        {initials}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
 function BottomNavAccountMenuButton({
   item,
   onOpen,
@@ -68,12 +106,12 @@ function BottomNavAccountMenuButton({
   onOpen: () => void;
 }) {
   const active = useAppNavActive(item);
-  const Icon = item.icon;
 
   return (
     <button
       type="button"
       onClick={onOpen}
+      aria-label={item.label}
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
@@ -86,7 +124,7 @@ function BottomNavAccountMenuButton({
           className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent"
         />
       ) : null}
-      <Icon className="size-5" />
+      <AccountNavPhoto />
       {item.label}
     </button>
   );

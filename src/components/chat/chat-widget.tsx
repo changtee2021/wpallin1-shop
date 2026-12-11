@@ -268,25 +268,14 @@ export function ChatWidget() {
 
   if (!open) {
     return (
-      <>
-        {/* Desktop FAB: opens mini chat */}
-        <button
-          type="button"
-          onClick={openChat}
-          aria-label={t("chat.title")}
-          className="fixed right-5 bottom-5 z-40 hidden size-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_10px_28px_-6px_rgba(15,23,42,0.45)] ring-1 ring-white/20 transition-transform hover:scale-105 hover:bg-primary/90 active:scale-95 lg:inline-flex"
-        >
-          <MessageCircle className="size-6" aria-hidden />
-        </button>
-        {/* Mobile/App FAB: opens full-page chat */}
-        <Link
-          to="/chat"
-          aria-label={t("chat.title")}
-          className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 inline-flex size-13 items-center justify-center rounded-full bg-primary text-white shadow-[0_10px_24px_-6px_rgba(15,23,42,0.45)] ring-1 ring-white/20 transition-transform active:scale-95 lg:hidden"
-        >
-          <MessageCircle className="size-6" aria-hidden />
-        </Link>
-      </>
+      <button
+        type="button"
+        onClick={openChat}
+        aria-label={t("chat.title")}
+        className="fixed right-5 bottom-5 z-40 hidden size-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_10px_28px_-6px_rgba(15,23,42,0.45)] ring-1 ring-white/20 transition-transform hover:scale-105 hover:bg-primary/90 active:scale-95 lg:inline-flex"
+      >
+        <MessageCircle className="size-6" aria-hidden />
+      </button>
     );
   }
 
