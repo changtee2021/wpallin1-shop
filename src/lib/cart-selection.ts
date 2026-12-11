@@ -14,6 +14,52 @@ export function serializeItemIds(ids: string[]): string {
   return ids.join(",");
 }
 
+/** Cart rows that match the SKUs or products just added, so summary opens those lines. */
+export function cartItemIdsMatching(
+  items: Array<{
+    id: string;
+    sku?: string | null;
+    productId?: string | null;
+  }>,
+  wanted: {
+    skus?: Array<string | null | undefined>;
+    productIds?: Array<string | null | undefined>;
+  },
+): string[] {
+  const skus = new Set(
+    (wanted.skus ?? [])
+      .map((sku) => sku?.trim().toLowerCase())
+      .filter((sku): sku is string => Boolean(sku)),
+  );
+  const productIds = new Set(
+    (wanted.productIds ?? []).filter((id): id is string => Boolean(id)),
+  );
+  return items
+    .filter((item) => {
+      const sku = item.sku?.trim().toLowerCase();
+      if (sku && skus.has(sku)) return true;
+      return Boolean(item.productId && productIds.has(item.productId));
+    })
+    .map((item) => item.id);
+}
+
+/** Prefer the matched rows. If SKUs are missing on the cart, keep every current row. */
+export function summaryItemIds(
+  items: Array<{
+    id: string;
+    sku?: string | null;
+    productId?: string | null;
+  }>,
+  wanted: {
+    skus?: Array<string | null | undefined>;
+    productIds?: Array<string | null | undefined>;
+  },
+): string[] {
+  const matched = cartItemIdsMatching(items, wanted);
+  if (matched.length) return matched;
+  return items.map((item) => item.id);
+}
+
 export function filterCartItems(
   items: CartItemDto[],
   selectedIds: string[],

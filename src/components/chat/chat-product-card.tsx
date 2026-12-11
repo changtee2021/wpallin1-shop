@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/hooks/use-cart";
+import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { useT } from "@/i18n";
 import type { ChatProductCardPayload } from "@/lib/chat.types";
 import { formatPrice } from "@/lib/format";
@@ -44,8 +45,16 @@ function ChatProductCardItem({ product }: { product: ChatProductCardPayload }) {
   async function handleBuyNow() {
     setAdding(true);
     try {
-      await addItem(product.id, 1);
-      void navigate({ to: "/cart/summary" });
+      const cart = await addItem(product.id, 1);
+      const ids = summaryItemIds(cart.items, { productIds: [product.id] });
+      if (!ids.length) {
+        toast.error(t("chat.sendFailed"));
+        return;
+      }
+      void navigate({
+        to: "/cart/summary",
+        search: { items: serializeItemIds(ids) },
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("chat.sendFailed"));
     } finally {

@@ -44,6 +44,10 @@ export function parseOrderLinesText(text: string): OrderLineInput[] {
     .filter((l) => l.sku.length > 0);
 }
 
+export function formatOrderLinesText(lines: OrderLineInput[]): string {
+  return lines.map((line) => `${line.sku},${line.qty}`).join("\n");
+}
+
 export function buildOrderShareUrl(
   lines: OrderLineInput[],
   origin = typeof window !== "undefined" ? window.location.origin : "",

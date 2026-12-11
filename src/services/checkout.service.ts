@@ -371,6 +371,33 @@ export async function placeOrder(
 
   const bankAccounts = await getBankAccounts(supabase);
 
+  let peakPay: CheckoutResult["peakPay"] = null;
+  if (paymentMethod === "bank_transfer" && totals.grandTotal > 0) {
+    try {
+      const { attachPeakScanInvoice } =
+        await import("@/services/peak-payment.service");
+      const attached = await attachPeakScanInvoice({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        paymentId: payment.id,
+        grandTotal: totals.grandTotal,
+      });
+      if (attached) {
+        peakPay = {
+          invoiceCode: attached.invoiceCode,
+          url: attached.url,
+          live: attached.live,
+          amount: attached.amount,
+        };
+      }
+    } catch (err) {
+      console.error(
+        "peak scan invoice",
+        err instanceof Error ? err.message : "failed",
+      );
+    }
+  }
+
   const { openWpStorefrontDeal } =
     await import("@/services/wp-storefront-deal.service");
   await openWpStorefrontDeal(supabase, {
@@ -408,6 +435,7 @@ export async function placeOrder(
     grandTotal: Number(order.grand_total),
     paymentId: payment.id,
     bankAccounts,
+    peakPay,
   };
 }
 
@@ -605,5 +633,6 @@ export async function placeOrderOnBehalf(
     grandTotal: Number(order.grand_total),
     paymentId: payment.id,
     bankAccounts,
+    peakPay: null,
   };
 }

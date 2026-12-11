@@ -86,7 +86,7 @@ export async function openWpStorefrontDeal(
   input: OpenDealInput,
 ): Promise<void> {
   try {
-    const dealId = await createDeal(shop, input);
+    const created = await createDeal(shop, input);
     const { data: existing } = await shop
       .from("orders")
       .select("metadata")
@@ -95,8 +95,8 @@ export async function openWpStorefrontDeal(
     const metadata = {
       ...((existing?.metadata as Record<string, unknown> | null) ?? {}),
       erp_origin: "wp_storefront",
-      erp_origin_label: ORIGIN_LABEL,
-      erp_deal_id: dealId,
+      erp_origin_label: created.originLabel,
+      erp_deal_id: created.id,
     };
     await shop.from("orders").update({ metadata }).eq("id", input.orderId);
   } catch (error) {
@@ -174,7 +174,7 @@ async function findApprovedDealer(
 async function createDeal(
   shop: ShopClient,
   input: OpenDealInput,
-): Promise<string> {
+): Promise<{ id: string; originLabel: string }> {
   const db = erpAdmin();
   const company = await db
     .schema("master")
@@ -369,5 +369,5 @@ async function createDeal(
     await db.schema("crm").from("leads").delete().eq("id", lead.data.id);
     throw new Error(deal.error.message);
   }
-  return deal.data.id as string;
+  return { id: deal.data.id as string, originLabel: sourceLabel };
 }

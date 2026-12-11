@@ -7,6 +7,7 @@ import { cartContext } from "@/lib/server-fns/_shared";
 import { addToCart, getCart } from "@/services/cart.service";
 import { findMasterProduct, listMasterProducts } from "@/services/master-catalog.service";
 import { listPublicProducts } from "@/services/catalog.service";
+import { listProductOptionGroupsByProductIds } from "@/services/product-options.service";
 import { getOrderDetail } from "@/services/order.service";
 import { resolveProductUnitPrice } from "@/services/pricing-resolver";
 import { getTierProgress, listMemberTiers } from "@/services/tier.service";
@@ -99,7 +100,10 @@ export const reorderFromOrder = createServerFn({ method: "POST" })
       }
     }
 
-    return getCart(supabase, ctx);
+    const skus = order.items
+      .map((item) => item.sku)
+      .filter((sku): sku is string => Boolean(sku));
+    return { cart: await getCart(supabase, ctx), skus };
   });
 
 export const fetchPriceList = createServerFn({ method: "GET" })
@@ -161,10 +165,41 @@ export const searchOrderProducts = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const supabase = await getAdminClient();
     const q = data.q.trim().replace(/[%_]/g, "");
-    const listed = await listMasterProducts({ search: q, pageSize: data.limit ?? 8 });
-    const fromMaster = listed?.data ?? [];
-    if (fromMaster.length) {
-      return fromMaster.map((row) => ({
+    const limit = data.limit ?? 8;
+    const [listed, shopResult] = await Promise.all([
+      listMasterProducts({ search: q, pageSize: limit }),
+      supabase
+        .from("products")
+        .select(
+          "id, slug, sku, name, retail_price, min_order_qty, stock_qty, image_url",
+        )
+        .eq("is_active", true)
+        .or(`sku.ilike.%${q}%,name.ilike.%${q}%`)
+        .order("sku")
+        .limit(limit),
+    ]);
+
+    const shopRows = await Promise.all(
+      (shopResult.data ?? []).map((row) => mapProductRow(supabase, context, row)),
+    );
+    const bySku = new Map(
+      shopRows.map((row) => [row.sku.trim().toLowerCase(), row]),
+    );
+    const merged = shopRows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      sku: row.sku,
+      name: row.name,
+      price: row.price,
+      moq: row.moq,
+      stock: row.stock,
+      imageUrl: row.imageUrl,
+    }));
+
+    for (const row of listed?.data ?? []) {
+      const sku = (row.sku ?? "").trim().toLowerCase();
+      if (!sku || bySku.has(sku)) continue;
+      merged.push({
         id: row.id,
         slug: row.slug,
         sku: row.sku,
@@ -173,38 +208,10 @@ export const searchOrderProducts = createServerFn({ method: "GET" })
         moq: row.moq,
         stock: row.stock,
         imageUrl: row.imageUrl,
-      }));
+      });
     }
 
-    const { data: rows } = await supabase
-      .from("products")
-      .select(
-        "id, slug, sku, name, retail_price, min_order_qty, stock_qty, image_url",
-      )
-      .eq("is_active", true)
-      .or(`sku.ilike.%${q}%,name.ilike.%${q}%`)
-      .order("sku")
-      .limit(data.limit ?? 8);
-
-    if (!rows?.length) return [];
-
-    return Promise.all(
-      rows.map(async (row) => {
-        const price = context.userId
-          ? await resolveProductUnitPrice(supabase, context.userId, row.id, 1)
-          : Number(row.retail_price);
-        return {
-          id: row.id,
-          slug: row.slug,
-          sku: row.sku ?? "",
-          name: row.name,
-          price,
-          moq: Number(row.min_order_qty),
-          stock: Number(row.stock_qty),
-          imageUrl: row.image_url,
-        };
-      }),
-    );
+    return merged.slice(0, limit);
   });
 
 const productLookupSelect =
@@ -253,7 +260,7 @@ export const resolveProductsBySkus = createServerFn({ method: "POST" })
               qty: z.number().positive().optional(),
             }),
           )
-          .max(50),
+          .max(200),
       })
       .parse(input),
   )
@@ -347,18 +354,36 @@ export const fetchFrequentOrderSkus = createServerFn({ method: "GET" })
       }
     }
 
-    return [...aggregated.entries()]
+    const ranked = [...aggregated.entries()]
       .sort(
         (a, b) =>
           b[1].orderCount - a[1].orderCount || b[1].totalQty - a[1].totalQty,
       )
-      .slice(0, data.limit ?? 8)
-      .map(([sku, stats]) => ({
-        sku,
-        productName: stats.productName,
-        lastQty: stats.lastQty,
-        orderCount: stats.orderCount,
-      }));
+      .slice(0, data.limit ?? 8);
+
+    const skus = ranked.map(([sku]) => sku);
+    const { data: productRows } =
+      skus.length > 0
+        ? await supabase
+            .from("products")
+            .select("sku, image_url")
+            .in("sku", skus)
+        : { data: [] as { sku: string | null; image_url: string | null }[] };
+
+    const imageBySku = new Map(
+      (productRows ?? []).map((row) => [
+        (row.sku ?? "").trim(),
+        row.image_url,
+      ]),
+    );
+
+    return ranked.map(([sku, stats]) => ({
+      sku,
+      productName: stats.productName,
+      lastQty: stats.lastQty,
+      orderCount: stats.orderCount,
+      imageUrl: imageBySku.get(sku) ?? null,
+    }));
   });
 
 export const lookupProductBySku = createServerFn({ method: "GET" })
@@ -378,4 +403,53 @@ export const lookupProductBySku = createServerFn({ method: "GET" })
     if (!row) return null;
 
     return mapProductRow(supabase, context, row);
+  });
+
+export const fetchOrderExcelCatalog = createServerFn({ method: "GET" })
+  .middleware([optionalSupabaseAuth])
+  .handler(async ({ context }) => {
+    const supabase = await getAdminClient();
+    const { data: products, error } = await supabase
+      .from("products")
+      .select(
+        "id, sku, name, min_order_qty, dealer_price, retail_price",
+      )
+      .eq("is_active", true)
+      .not("sku", "is", null)
+      .order("sku")
+      .limit(600);
+    if (error) throw new Error(error.message);
+
+    const rows = (products ?? []).filter((row) => Boolean(row.sku?.trim()));
+    const optionMap = await listProductOptionGroupsByProductIds(
+      supabase,
+      rows.map((row) => row.id),
+    );
+
+    const useDealerPrice = Boolean(context.userId);
+    const catalog = rows.map((row) => {
+      const groups = optionMap.get(row.id) ?? [];
+      return {
+        sku: row.sku!.trim(),
+        name: row.name,
+        moq: Number(row.min_order_qty) || 1,
+        price: Number(useDealerPrice ? row.dealer_price : row.retail_price),
+        options: groups.map((group) => ({
+          groupKey: group.groupKey,
+          groupLabel: group.groupLabel,
+          choices: group.choices.map((choice) => ({
+            key: choice.key,
+            label: choice.label,
+          })),
+        })),
+      };
+    });
+    const { buildOrderExcelWorkbook } = await import(
+      "@/lib/order-excel-workbook.server"
+    );
+    const buffer = await buildOrderExcelWorkbook(catalog);
+    return {
+      filename: "WPALL-order-template.xlsx",
+      base64: Buffer.from(buffer).toString("base64"),
+    };
   });

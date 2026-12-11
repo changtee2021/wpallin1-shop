@@ -135,7 +135,7 @@ export function AppBottomNav() {
   const { cart } = useCart();
   const { user } = useAuth();
   const zone = useAppNavZone();
-  const items = useAppNavItems(cart.itemCount);
+  const items = useAppNavItems(cart.items.length);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
@@ -198,7 +198,7 @@ export function AppBottomNav() {
               <BottomNavLink
                 key={item.id}
                 item={item}
-                cartCount={cart.itemCount}
+                cartCount={cart.items.length}
                 isLoggedIn={!!user}
               />
             );

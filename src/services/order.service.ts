@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { OrderDetailDto, OrderSummaryDto } from "@/types/api/orders";
+import { readStoredPeakPay } from "@/services/peak-payment.logic";
+import type { OrderDetailDto, OrderItemDto, OrderSummaryDto } from "@/types/api/orders";
 
 export async function listUserOrders(
   supabase: SupabaseClient,
@@ -21,6 +22,37 @@ export async function listUserOrders(
     paymentStatus: row.payment_status as OrderSummaryDto["paymentStatus"],
     grandTotal: Number(row.grand_total),
     createdAt: row.created_at,
+  }));
+}
+
+export async function getOrderLineItems(
+  supabase: SupabaseClient,
+  userId: string,
+  orderId: string,
+): Promise<OrderItemDto[] | null> {
+  const { data: order, error } = await supabase
+    .from("orders")
+    .select("id")
+    .eq("id", orderId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!order) return null;
+
+  const { data: items, error: itemErr } = await supabase
+    .from("order_items")
+    .select("id, product_id, product_name, sku, qty, unit_price, line_total")
+    .eq("order_id", orderId);
+  if (itemErr) throw new Error(itemErr.message);
+
+  return (items ?? []).map((item) => ({
+    id: item.id,
+    productId: (item.product_id as string | null) ?? null,
+    productName: item.product_name,
+    sku: item.sku,
+    qty: Number(item.qty),
+    unitPrice: Number(item.unit_price),
+    lineTotal: Number(item.line_total),
   }));
 }
 
@@ -144,6 +176,16 @@ export async function getOrderDetail(
     })),
     productionSteps,
     requests,
+    peakPay: (() => {
+      const stored = readStoredPeakPay(order.metadata);
+      if (!stored) return null;
+      return {
+        invoiceCode: stored.invoiceCode,
+        url: stored.url,
+        live: stored.live,
+        amount: stored.amount,
+      };
+    })(),
   };
 }
 

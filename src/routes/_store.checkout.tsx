@@ -45,6 +45,7 @@ import {
   saveAccountAddress,
 } from "@/lib/api.functions";
 import { PromptPayPanel } from "@/components/checkout/promptpay-panel";
+import { PeakScanPay } from "@/components/checkout/peak-scan-pay";
 import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { getAffiliateRef } from "@/lib/affiliate-cookie";
 import { requireCommerce } from "@/lib/commerce-guard";
@@ -762,6 +763,8 @@ function OrderSuccess({
   const [banksReady, setBanksReady] = useState(false);
   const [promptPayId, setPromptPayId] = useState<string | null>(null);
   const [orderTotal, setOrderTotal] = useState(0);
+  const [peakPay, setPeakPay] = useState<import("@/types/api/orders").PeakPayDto | null>(null);
+  const [paid, setPaid] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -776,6 +779,8 @@ function OrderSuccess({
         if (cancelled) return;
         setBankAccounts(detail?.bankAccounts ?? []);
         if (detail?.grandTotal) setOrderTotal(detail.grandTotal);
+        setPeakPay(detail?.peakPay ?? null);
+        setPaid(detail?.paymentStatus === "paid");
         setPromptPayId(pp.promptPayId);
         setBanksReady(true);
       })
@@ -824,10 +829,21 @@ function OrderSuccess({
             </p>
           ) : null}
           <p className="text-sm text-muted-foreground">
-            สถานะรอชำระ โอนตามบัญชีด้านล่าง แล้วอัปโหลดสลิป
+            {paid
+              ? "ชำระแล้ว"
+              : peakPay?.live
+                ? "สแกน QR จากใบ Peak หรือโอนแล้วอัปโหลดสลิป"
+                : "โอนตามบัญชีด้านล่าง แล้วอัปโหลดสลิป"}
           </p>
+          <PeakScanPay
+            orderId={orderId}
+            peakPay={peakPay}
+            paid={paid}
+            session={session}
+            onPaid={() => setPaid(true)}
+          />
           <div className="rounded-lg border bg-muted/30 p-4 text-left text-sm">
-            <p className="mb-2 font-medium">บัญชีโอน</p>
+            <p className="mb-2 font-medium">ใช้บัญชีนี้โอน แล้วอัปสลิป</p>
             {!banksReady ? (
               <InlineRowsSkeleton rows={2} />
             ) : bankAccounts.length === 0 ? (

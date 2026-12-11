@@ -54,20 +54,53 @@ function groupRows(rows: OptionRow[]): ProductOptionGroupDto[] {
   return [...map.values()];
 }
 
+const OPTION_SELECT =
+  "product_id, option_group, option_key, option_label, option_value, price_delta, is_required, sort_order, metadata";
+
 export async function listProductOptionGroups(
   supabase: SupabaseClient,
   productId: string,
 ): Promise<ProductOptionGroupDto[]> {
   const { data, error } = await supabase
     .from("product_options")
-    .select(
-      "option_group, option_key, option_label, option_value, price_delta, is_required, sort_order, metadata",
-    )
+    .select(OPTION_SELECT)
     .eq("product_id", productId)
     .order("sort_order");
 
   if (error) throw new Error(error.message);
   return groupRows((data ?? []) as OptionRow[]);
+}
+
+export async function listProductOptionGroupsByProductIds(
+  supabase: SupabaseClient,
+  productIds: string[],
+): Promise<Map<string, ProductOptionGroupDto[]>> {
+  const grouped = new Map<string, ProductOptionGroupDto[]>();
+  if (!productIds.length) return grouped;
+
+  const chunkSize = 200;
+  const rows: Array<OptionRow & { product_id: string }> = [];
+  for (let i = 0; i < productIds.length; i += chunkSize) {
+    const chunk = productIds.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from("product_options")
+      .select(OPTION_SELECT)
+      .in("product_id", chunk)
+      .order("sort_order");
+    if (error) throw new Error(error.message);
+    rows.push(...((data ?? []) as Array<OptionRow & { product_id: string }>));
+  }
+
+  const byProduct = new Map<string, OptionRow[]>();
+  for (const row of rows) {
+    const list = byProduct.get(row.product_id) ?? [];
+    list.push(row);
+    byProduct.set(row.product_id, list);
+  }
+  for (const [productId, list] of byProduct) {
+    grouped.set(productId, groupRows(list));
+  }
+  return grouped;
 }
 
 export async function syncProductOptionGroups(

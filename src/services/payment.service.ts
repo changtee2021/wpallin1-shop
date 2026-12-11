@@ -27,6 +27,13 @@ export async function uploadPaymentSlip(
   });
   if (slipErr) throw new Error(slipErr.message);
 
+  const { data: orderRow } = await supabase
+    .from("orders")
+    .select("payment_status")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderRow?.payment_status === "paid") return storagePath;
+
   await supabase
     .from("payments")
     .update({ status: "awaiting_verification" })

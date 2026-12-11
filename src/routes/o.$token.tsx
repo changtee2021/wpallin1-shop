@@ -13,6 +13,7 @@ import {
   fetchPublicOrderLink,
 } from "@/lib/api.functions";
 import { getOrCreateCartSessionId } from "@/lib/cart-session";
+import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { formatDate, formatPrice } from "@/lib/format";
 import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { noIndexHead } from "@/lib/seo";
@@ -52,21 +53,29 @@ function PublicOrderLinkPage() {
   async function handleAccept() {
     setAccepting(true);
     try {
-      await acceptPublicOrderLink({
+      const cart = await acceptPublicOrderLink({
         data: { token, sessionId: getOrCreateCartSessionId() },
         ...authServerFnOptions(session),
       });
       await refresh();
+      const ids = summaryItemIds(cart.items, {
+        skus: link?.items.map((item) => item.sku) ?? [],
+      });
+      if (!ids.length) {
+        toast.error("ไม่พบรายการในตะกร้า");
+        return;
+      }
+      const items = serializeItemIds(ids);
       toast.success("เพิ่มลงตะกร้าแล้ว");
       if (!user) {
         toast.info("เข้าสู่ระบบก่อนชำระเงิน");
         void navigate({
           to: "/login",
-          search: { redirect: `/cart/summary` },
+          search: { redirect: `/cart/summary?items=${encodeURIComponent(items)}` },
         });
         return;
       }
-      void navigate({ to: "/cart/summary" });
+      void navigate({ to: "/cart/summary", search: { items } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
     } finally {

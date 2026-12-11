@@ -1,36 +1,37 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   ClipboardPaste,
-  Copy,
+  Download,
   Minus,
   Plus,
   Search,
   Trash2,
+  Upload,
+  Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { OrderLoginCta } from "@/components/order/order-login-cta";
 import { OrderShortcutsPanel } from "@/components/order/order-shortcuts-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useCart } from "@/hooks/use-cart";
 import { useT } from "@/i18n";
 import {
-  createShareableOrderLink,
   fetchFrequentOrderSkus,
   fetchOrderDetail,
-  fetchPriceList,
+  fetchOrderItems,
   quickOrderBySku,
-  reorderFromOrder,
   resolveProductsBySkus,
   searchOrderProducts,
 } from "@/lib/api.functions";
 import { getOrCreateCartSessionId } from "@/lib/cart-session";
+import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { formatPrice } from "@/lib/format";
 import {
   clearOrderPadDraft,
@@ -39,11 +40,15 @@ import {
   saveOrderPadDraft,
 } from "@/lib/order-pad-draft";
 import {
-  buildOrderShareUrl,
+  downloadOrderExcelTemplate,
+  parseOrderExcelFile,
+} from "@/lib/order-excel";
+import {
+  formatOrderLinesText,
   parseOrderLinesText,
   type OrderLineInput,
 } from "@/lib/order-share";
-import { authServerFnOptions } from "@/lib/server-fn-auth";
+import { useAuthServerFnOptions } from "@/lib/server-fn-auth";
 import { cn } from "@/lib/utils";
 import type { OrderSummaryDto } from "@/types/api/orders";
 
@@ -74,6 +79,7 @@ type FrequentSku = {
   productName: string;
   lastQty: number;
   orderCount: number;
+  imageUrl: string | null;
 };
 
 type OrderPadProps = {
@@ -151,7 +157,7 @@ export function OrderPad({
   const { session } = useAuth();
   const { refresh } = useCart();
   const navigate = useNavigate();
-  const authOpts = authServerFnOptions(session);
+  const authOpts = useAuthServerFnOptions(session);
   const draftKey = orderPadDraftKey(session?.user?.id);
 
   const [lines, setLines] = useState<OrderPadLine[]>([]);
@@ -162,17 +168,18 @@ export function OrderPad({
   const [submitting, setSubmitting] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [resolveProgress, setResolveProgress] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState(false);
   const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState("");
-  const [creatingLink, setCreatingLink] = useState(false);
+  const [orderMode, setOrderMode] = useState<"quick" | "paste">("quick");
   const [frequentSkus, setFrequentSkus] = useState<FrequentSku[]>([]);
   const [frequentLoading, setFrequentLoading] = useState(false);
   const [pasteResolve, setPasteResolve] = useState<Map<string, boolean>>(
     new Map(),
   );
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const searchRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
   const loadedInitial = useRef(false);
   const restoredDraft = useRef(false);
 
@@ -222,18 +229,16 @@ export function OrderPad({
           data: { lines: inputs },
           ...authOpts,
         });
-        const failed: string[] = [];
-        let added = 0;
+        const failed = results
+          .filter((row) => !row.product)
+          .map((row) => row.sku);
+        const added = results.length - failed.length;
 
         setLines((prev) => {
           let next = options?.replace ? [] : [...prev];
           for (const row of results) {
-            if (!row.product) {
-              failed.push(row.sku);
-              continue;
-            }
+            if (!row.product) continue;
             next = mergeLine(next, row.product, row.qty);
-            added++;
           }
           return next;
         });
@@ -244,11 +249,20 @@ export function OrderPad({
             toast.warning(`เพิ่ม ${added} รายการ · ไม่พบ ${failed.length} SKU`);
           } else if (added) {
             toast.success(`เพิ่ม ${added} รายการ`);
+            setPasteError(null);
           } else if (failed.length) {
-            toast.error(`ไม่พบ SKU: ${failed.slice(0, 3).join(", ")}`);
+            const message = `ไม่พบ SKU: ${failed.slice(0, 3).join(", ")}`;
+            setPasteError(message);
+            toast.error(message);
           }
         }
         return { added, failed };
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "ค้นหา SKU ไม่สำเร็จ";
+        setPasteError(message);
+        if (!options?.silent) toast.error(message);
+        return { added: 0, failed: inputs.map((line) => line.sku) };
       } finally {
         setResolving(false);
         setResolveProgress(null);
@@ -310,9 +324,11 @@ export function OrderPad({
   useEffect(() => {
     if (!pastePreview.length) {
       setPasteResolve(new Map());
+      setPasteError(null);
       return;
     }
     const timer = setTimeout(() => {
+      setPasteError(null);
       void resolveProductsBySkus({
         data: { lines: pastePreview },
         ...authOpts,
@@ -323,8 +339,14 @@ export function OrderPad({
             map.set(row.sku, row.product !== null);
           }
           setPasteResolve(map);
+          setPasteError(null);
         })
-        .catch(() => setPasteResolve(new Map()));
+        .catch((error: unknown) => {
+          setPasteResolve(new Map());
+          setPasteError(
+            error instanceof Error ? error.message : "ค้นหา SKU ไม่สำเร็จ",
+          );
+        });
     }, 350);
     return () => clearTimeout(timer);
   }, [pastePreview, authOpts]);
@@ -370,7 +392,14 @@ export function OrderPad({
 
     setSubmitting(true);
     try {
-      await resolveAndAddLines([{ sku, qty }], { silent: true });
+      const { added, failed } = await resolveAndAddLines([{ sku, qty }], {
+        silent: true,
+      });
+      if (!added) {
+        toast.error(
+          failed.length ? `ไม่พบ SKU: ${failed.slice(0, 3).join(", ")}` : "ไม่พบสินค้า",
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -395,17 +424,31 @@ export function OrderPad({
     }
   }
 
-  async function handlePasteFromClipboard() {
+  async function handleDownloadExcelTemplate() {
     try {
-      const text = await navigator.clipboard.readText();
-      if (!text.trim()) {
-        toast.error("คลิปบอร์ดว่าง");
+      toast.message(t("order.excelPreparing"));
+      await downloadOrderExcelTemplate();
+    } catch {
+      toast.error(t("order.excelInvalid"));
+    }
+  }
+
+  async function handleExcelUpload(file: File | undefined) {
+    if (!file) return;
+    try {
+      const parsed = await parseOrderExcelFile(file);
+      if (!parsed.length) {
+        toast.error(t("order.excelEmpty"));
         return;
       }
-      setPasteText(text);
-      toast.success("วางจากคลิปบอร์ดแล้ว");
+      setPasteText(formatOrderLinesText(parsed));
+      toast.success(
+        t("order.pastePreview").replace("{count}", String(parsed.length)),
+      );
     } catch {
-      toast.error("อนุญาตการเข้าถึงคลิปบอร์ดไม่ได้");
+      toast.error(t("order.excelInvalid"));
+    } finally {
+      if (excelInputRef.current) excelInputRef.current.value = "";
     }
   }
 
@@ -467,8 +510,18 @@ export function OrderPad({
       }
       clearOrderPadDraft(draftKey);
       await refresh();
-      toast.success("เพิ่มลงตะกร้าแล้ว — ไปชำระเงิน");
-      void navigate({ to: "/cart/summary" });
+      const ids = summaryItemIds(result.cart.items, {
+        skus: lines.map((line) => line.sku),
+      });
+      if (!ids.length) {
+        toast.error("เพิ่มลงตะกร้าไม่สำเร็จ");
+        return;
+      }
+      toast.success("เพิ่มลงตะกร้าแล้ว — ไปสรุปยอด");
+      void navigate({
+        to: "/cart/summary",
+        search: { items: serializeItemIds(ids) },
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
     } finally {
@@ -500,116 +553,17 @@ export function OrderPad({
     }
   }
 
-  async function handleReorder(orderId: string) {
-    setLoadingOrderId(orderId);
-    try {
-      await reorderFromOrder({
-        data: {
-          orderId,
-          sessionId: getOrCreateCartSessionId(),
-        },
-        ...authOpts,
-      });
-      await refresh();
-      toast.success("เพิ่มรายการลงตะกร้าแล้ว");
-      void navigate({ to: "/cart/summary" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
-    } finally {
-      setLoadingOrderId(null);
-    }
-  }
-
-  async function handleDownloadPriceList() {
-    setDownloading(true);
-    try {
-      const data = await fetchPriceList(authOpts);
-      const header = ["SKU", "Name", "Category", "MOQ", "Price", "Retail"].join(
-        ",",
-      );
-      const rows = data.rows.map((r) =>
-        [
-          r.sku,
-          `"${r.name.replace(/"/g, '""')}"`,
-          r.category ?? "",
-          r.moq,
-          r.price,
-          r.retailPrice,
-        ].join(","),
-      );
-      const csv = [header, ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `price-list-${data.tierName}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ดาวน์โหลดไม่สำเร็จ");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  function handleCopyLink() {
-    if (!lines.length) {
-      toast.error("ยังไม่มีรายการ");
-      return;
-    }
-    const url = buildOrderShareUrl(
-      lines.map((l) => ({ sku: l.sku, qty: l.qty })),
-    );
-    void navigator.clipboard.writeText(url).then(() => {
-      toast.success("คัดลอกลิงก์ด่วนแล้ว (URL)");
-    });
-  }
-
-  async function handleCreateShareLink() {
-    if (!lines.length) {
-      toast.error("ยังไม่มีรายการ");
-      return;
-    }
-    if (!session) {
-      toast.error("เข้าสู่ระบบก่อนสร้างลิงก์ถาวร");
-      return;
-    }
-    setCreatingLink(true);
-    try {
-      const result = await createShareableOrderLink({
-        data: {
-          items: lines.map((l) => ({
-            productId: l.productId,
-            sku: l.sku,
-            productName: l.name,
-            qty: l.qty,
-            unitPrice: l.unitPrice,
-          })),
-        },
-        ...authOpts,
-      });
-      const fullUrl = `${window.location.origin}${result.url}`;
-      await navigator.clipboard.writeText(fullUrl);
-      toast.success("สร้างและคัดลอกลิงก์สั่งแล้ว");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "สร้างลิงก์ไม่สำเร็จ");
-    } finally {
-      setCreatingLink(false);
-    }
-  }
-
   const busy = submitting || resolving || loadingOrderId !== null;
-  const confirmLabel =
-    submitting || resolving
-      ? t("order.confirmLoading")
-      : lines.length > 0
+  const confirmLabel = submitting
+    ? t("order.confirmLoading")
+    : lines.length > 0
         ? `${t("order.confirm")} · ${formatPrice(subtotal)} (${lines.length})`
         : t("order.confirm");
 
   const confirmButton = (
     <Button
       size="lg"
-      className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
+      className="min-h-11 w-full bg-accent text-accent-foreground tabular-nums transition-transform duration-150 hover:bg-accent/90 active:scale-[0.98]"
       disabled={busy || lines.length === 0}
       onClick={() => void handleConfirm()}
     >
@@ -624,7 +578,7 @@ export function OrderPad({
           <CardTitle className="text-base font-semibold">
             {t("order.lineItems").replace("{count}", String(lines.length))}
           </CardTitle>
-          <p className="text-lg font-bold text-accent">
+          <p className="text-lg font-bold text-accent tabular-nums">
             {t("order.subtotal")} {formatPrice(subtotal)}
           </p>
         </CardHeader>
@@ -709,18 +663,18 @@ export function OrderPad({
                     </Button>
                   </div>
                   <div className="flex items-center gap-2">
-                    <p className="text-base font-semibold text-accent">
+                    <p className="text-base font-semibold text-accent tabular-nums">
                       {formatPrice(line.unitPrice * line.qty)}
                     </p>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="icon"
-                      className="size-11 text-muted-foreground"
-                      aria-label="ลบรายการ"
+                      className="size-11 border-destructive/30 text-destructive hover:bg-destructive/10"
+                      aria-label="ลบ"
                       onClick={() => removeLine(line.productId)}
                     >
-                      <Trash2 className="size-4" />
+                      <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -731,10 +685,148 @@ export function OrderPad({
       </Card>
     ) : null;
 
+  const pasteForm = (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ClipboardPaste className="size-4" aria-hidden="true" />
+          {t("order.pasteTitle")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 pt-0 sm:p-5">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => void handleDownloadExcelTemplate()}
+          >
+            <Download className="mr-1.5 size-4" aria-hidden="true" />
+            {t("order.excelDownload")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => excelInputRef.current?.click()}
+          >
+            <Upload className="mr-1.5 size-4" aria-hidden="true" />
+            {t("order.excelUpload")}
+          </Button>
+          <input
+            ref={excelInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+            className="sr-only"
+            aria-label={t("order.excelUpload")}
+            onChange={(event) =>
+              void handleExcelUpload(event.target.files?.[0])
+            }
+          />
+        </div>
+        <Textarea
+          rows={8}
+          value={pasteText}
+          onChange={(e) => setPasteText(e.target.value)}
+          placeholder={"WR-CUR-001,2\nWR-ROL-001 x 5"}
+          className="min-h-40"
+        />
+        {pastePreview.length > 0 ? (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>
+              {t("order.pastePreview").replace(
+                "{count}",
+                String(pastePreview.length),
+              )}
+            </p>
+            {pasteStats ? (
+              <p>
+                {t("order.pasteFound")
+                  .replace("{found}", String(pasteStats.found))
+                  .replace("{missing}", String(pasteStats.missing))}
+              </p>
+            ) : null}
+            {pasteError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {pasteError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex justify-end">
+          <Button
+            className="min-h-11"
+            disabled={busy || !pastePreview.length}
+            onClick={() => void handlePasteSubmit()}
+          >
+            {t("order.pasteAddAll")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
   return (
-    <div className="pb-28 md:pb-0">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-10">
+    <div className="pb-36 md:pb-0">
+      <Tabs
+        value={orderMode}
+        onValueChange={(value) =>
+          setOrderMode(value === "paste" ? "paste" : "quick")
+        }
+        className="w-full"
+      >
+        <TabsList className="mb-5 grid h-auto w-full grid-cols-2">
+          <TabsTrigger
+            value="quick"
+            className="min-h-11 gap-1.5 text-base"
+            onClick={() => setOrderMode("quick")}
+          >
+            <Zap className="size-4" aria-hidden="true" />
+            {t("order.modeQuick")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="paste"
+            className="min-h-11 gap-1.5 text-base"
+            onClick={() => setOrderMode("paste")}
+          >
+            <ClipboardPaste className="size-4" aria-hidden="true" />
+            {t("order.modePaste")}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {orderMode === "quick" ? (
+        <OrderShortcutsPanel
+          loggedIn={Boolean(session)}
+          orders={recentOrders}
+          ordersLoading={ordersLoading}
+          frequentSkus={frequentSkus}
+          frequentLoading={frequentLoading}
+          loadingOrderId={loadingOrderId}
+          resolving={resolving}
+          onLoadToPad={(id) => void handleLoadOrderToPad(id)}
+          onLoadItems={async (orderId) => {
+            const items = await fetchOrderItems({
+              data: { orderId },
+              ...authOpts,
+            });
+            return items;
+          }}
+          onFrequentClick={(sku, qty) =>
+            void resolveAndAddLines([{ sku, qty }])
+          }
+        />
+      ) : null}
+
+      <div
+        className={cn(
+          "grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-10",
+          orderMode === "quick" ? "mt-5" : null,
+        )}
+      >
         <div className="space-y-5">
+          {orderMode === "paste" ? pasteForm : (
           <Card>
             <CardContent className="space-y-4 p-4 sm:p-5">
               <form
@@ -789,7 +881,24 @@ export function OrderPad({
                     ) : null}
                   </div>
                   <div className="flex gap-2 sm:shrink-0">
-                    <div className="w-24">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-11"
+                        aria-label="ลดจำนวน"
+                        disabled={(Number.parseInt(qtyInput, 10) || 1) <= 1}
+                        onClick={() =>
+                          setQtyInput((prev) =>
+                            String(
+                              Math.max(1, (Number.parseInt(prev, 10) || 1) - 1),
+                            ),
+                          )
+                        }
+                      >
+                        <Minus className="size-4" />
+                      </Button>
                       <Label htmlFor="order-qty" className="sr-only">
                         {t("order.qty")}
                       </Label>
@@ -799,15 +908,29 @@ export function OrderPad({
                         min={1}
                         value={qtyInput}
                         onChange={(e) => setQtyInput(e.target.value)}
-                        className="h-10 text-center"
+                        className="h-11 w-14 px-1 text-center text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         aria-label={t("order.qty")}
                       />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-11"
+                        aria-label="เพิ่มจำนวน"
+                        onClick={() =>
+                          setQtyInput((prev) =>
+                            String(Math.max(1, (Number.parseInt(prev, 10) || 1) + 1)),
+                          )
+                        }
+                      >
+                        <Plus className="size-4" />
+                      </Button>
                     </div>
                     <Button
                       type="submit"
                       variant="outline"
                       disabled={busy || !query.trim()}
-                      className="min-w-[5.5rem] flex-1 sm:flex-none"
+                      className="min-h-11 min-w-[5.5rem] flex-1 sm:flex-none"
                     >
                       {t("order.add")}
                     </Button>
@@ -818,6 +941,10 @@ export function OrderPad({
                 </p>
                 {searching ? (
                   <p className="text-xs text-muted-foreground">กำลังค้นหา...</p>
+                ) : query.trim().length >= 2 && suggestions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground" aria-live="polite">
+                    ไม่พบสินค้า ลองสลับไปโหมดวางรายการ
+                  </p>
                 ) : null}
                 {resolveProgress ? (
                   <p className="text-xs text-muted-foreground">
@@ -830,124 +957,34 @@ export function OrderPad({
               </form>
             </CardContent>
           </Card>
+          )}
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ClipboardPaste className="size-4" />
-                {t("order.pasteTitle")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-0 sm:p-5">
-              <Textarea
-                rows={5}
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                placeholder={"WR-CUR-001,2\nWR-ROL-001 x 5"}
-              />
-              {pastePreview.length > 0 ? (
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  <p>
-                    {t("order.pastePreview").replace(
-                      "{count}",
-                      String(pastePreview.length),
-                    )}
-                  </p>
-                  {pasteStats ? (
-                    <p>
-                      {t("order.pasteFound")
-                        .replace("{found}", String(pasteStats.found))
-                        .replace("{missing}", String(pasteStats.missing))}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handlePasteFromClipboard()}
-                >
-                  {t("order.pasteFromClipboard")}
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={busy || !pastePreview.length}
-                  onClick={() => void handlePasteSubmit()}
-                >
-                  {t("order.pasteAddAll")}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          {!session ? <OrderLoginCta /> : null}
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={downloading}
-              onClick={() => void handleDownloadPriceList()}
-            >
-              {downloading ? "กำลังสร้าง..." : "Price List"}
-            </Button>
-            {lines.length > 0 ? (
-              <>
-                <Button variant="ghost" size="sm" onClick={handleCopyLink}>
-                  <Copy className="mr-1 size-3.5" />
-                  ลิงก์ด่วน
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={creatingLink}
-                  onClick={() => void handleCreateShareLink()}
-                >
-                  {creatingLink ? "..." : "ลิงก์สั่ง"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={clearAllLines}
-                >
-                  {t("order.clearAll")}
-                </Button>
-              </>
-            ) : null}
-          </div>
+          {lines.length > 0 ? (
+            <div>
+              <Button
+                variant="outline"
+                className="min-h-11 border-destructive/30 text-destructive hover:bg-destructive/10"
+                onClick={clearAllLines}
+              >
+                {t("order.clearAll")}
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-5">
           {lineList}
-          <OrderShortcutsPanel
-            loggedIn={Boolean(session)}
-            orders={recentOrders}
-            ordersLoading={ordersLoading}
-            frequentSkus={frequentSkus}
-            frequentLoading={frequentLoading}
-            loadingOrderId={loadingOrderId}
-            resolving={resolving}
-            onLoadToPad={(id) => void handleLoadOrderToPad(id)}
-            onReorder={(id) => void handleReorder(id)}
-            onFrequentClick={(sku, qty) =>
-              void resolveAndAddLines([{ sku, qty }])
-            }
-          />
           <div className="hidden lg:block">{confirmButton}</div>
         </div>
       </div>
 
       <div
         className={cn(
-          "fixed inset-x-0 z-30 border-t bg-background/95 p-4 backdrop-blur md:hidden",
+          "fixed inset-x-0 z-40 border-t bg-background/95 p-3 backdrop-blur md:hidden",
           lines.length > 0
-            ? "bottom-16"
-            : "pointer-events-none bottom-16 opacity-0",
+            ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]"
+            : "pointer-events-none bottom-[calc(4rem+env(safe-area-inset-bottom))] opacity-0",
         )}
-        style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
       >
         {confirmButton}
       </div>

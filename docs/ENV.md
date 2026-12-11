@@ -66,7 +66,13 @@ Verify domain in Resend + SPF/DKIM/DMARC before go-live.
 
 | Variable                          | Default | Purpose                                                                                                                                                  |
 | --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INTEGRATIONS_ENABLED`            | `true`  | Set `false` during migration to pause webhooks/email without throwing                                                                                    |
+| `INTEGRATIONS_ENABLED`            | `true`  | Set `false` during migration to pause webhooks, email, and PEAK calls without throwing                                  |
+| `PEAK_SCAN_ENABLED`               | unset   | Set `true` only when the live WP Peak token is ready. Until then checkout uses bank transfer + slip.                   |
+| `PEAK_API_BASE_URL`               | —       | Peak Open API base including `/api/v1`. Production is `https://api.peakaccount.com/api/v1`. Empty skips QR issuance.   |
+| `PEAK_CONNECT_ID`                 | —       | Client id used to sign requests and request a Client Token. Server only.                                               |
+| `PEAK_CONNECT_KEY`                | —       | Client password. Server only.                                                                                           |
+| `PEAK_USER_TOKEN_WP`              | —       | User Token of the WP Peak company that already has SCB QR connected. A UAT token does not collect into that account.  |
+| `PEAK_CONTACT_CODE`               | `WPSHOP`| Generic retail contact code sent to Peak instead of the customer's name, phone, or tax id.                             |
 | `WEB_QUOTE_OWNER_USER_ID`         | —       | Staff user UUID that owns guest quote requests (`quotations.user_id` is NOT NULL). Unset = guest quotes stay in `audit_logs` only, LINE alert still sent |
 | `LINE_STAFF_CHANNEL_ACCESS_TOKEN` | —       | LINE Messaging API channel token used to push new enquiries to staff                                                                                     |
 | `LINE_STAFF_TARGET_ID`            | —       | LINE user/group ID that receives the push (bot must be in the group)                                                                                     |

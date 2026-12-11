@@ -168,9 +168,9 @@ export function ShopHeader() {
               >
                 <Link to="/cart" aria-label="ตะกร้าสินค้า">
                   <ShoppingCart className="size-5" />
-                  {cart.itemCount > 0 ? (
+                  {cart.items.length > 0 ? (
                     <Badge className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-accent p-0 text-[10px] text-white">
-                      {cart.itemCount > 99 ? "99+" : cart.itemCount}
+                      {cart.items.length > 99 ? "99+" : cart.items.length}
                     </Badge>
                   ) : null}
                 </Link>

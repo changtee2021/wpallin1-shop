@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { PageLoading } from "@/components/loading";
@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCart } from "@/hooks/use-cart";
 import { fetchMyOrders, reorderFromOrder } from "@/lib/api.functions";
 import { getOrCreateCartSessionId } from "@/lib/cart-session";
+import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { useAuthServerFnOptions } from "@/lib/server-fn-auth";
 import { formatDate } from "@/lib/format";
 import { useT } from "@/i18n";
@@ -50,6 +51,7 @@ function AccountOrdersPage() {
   const { t } = useT();
   const { session, loading: authLoading } = useAuth();
   const { refresh } = useCart();
+  const navigate = useNavigate();
   const authOpts = useAuthServerFnOptions(session);
   const [orders, setOrders] = useState<OrderSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,12 +86,21 @@ function AccountOrdersPage() {
   async function handleReorder(orderId: string) {
     setReordering(orderId);
     try {
-      await reorderFromOrder({
+      const reordered = await reorderFromOrder({
         data: { orderId, sessionId: getOrCreateCartSessionId() },
         ...authOpts,
       });
       await refresh();
+      const ids = summaryItemIds(reordered.cart.items, { skus: reordered.skus });
+      if (!ids.length) {
+        toast.error("ออเดอร์นี้ไม่มีสินค้าที่สั่งซ้ำได้");
+        return;
+      }
       toast.success("เพิ่มรายการลงตะกร้าแล้ว");
+      void navigate({
+        to: "/cart/summary",
+        search: { items: serializeItemIds(ids) },
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
     } finally {

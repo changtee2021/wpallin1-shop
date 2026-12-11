@@ -150,6 +150,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...fnOpts,
       });
       setCart(data);
+      return data;
     },
     [fnOpts],
   );

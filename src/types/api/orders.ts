@@ -61,6 +61,13 @@ export type OrderRequestDto = {
   createdAt: string;
 };
 
+export type PeakPayDto = {
+  invoiceCode: string;
+  url: string;
+  live: boolean;
+  amount: number;
+};
+
 export type OrderDetailDto = OrderSummaryDto & {
   subtotal: number;
   shippingFee: number;
@@ -79,6 +86,7 @@ export type OrderDetailDto = OrderSummaryDto & {
   statusHistory: OrderStatusHistoryDto[];
   productionSteps: ProductionStepDto[];
   requests: OrderRequestDto[];
+  peakPay: PeakPayDto | null;
 };
 
 export type AdminOrderSummaryDto = OrderSummaryDto & {
@@ -134,4 +142,5 @@ export type CheckoutResult = {
     account_no: string;
     account_name: string;
   }>;
+  peakPay: PeakPayDto | null;
 };

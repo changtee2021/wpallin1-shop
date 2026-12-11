@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { PeakScanPay } from "@/components/checkout/peak-scan-pay";
 import { PageLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -172,10 +173,20 @@ function AccountOrderDetailPage() {
           </CardContent>
         </Card>
 
+        {order.peakPay ? (
+          <PeakScanPay
+            orderId={order.id}
+            peakPay={order.peakPay}
+            paid={order.paymentStatus === "paid"}
+            session={session}
+            onPaid={() => void load()}
+          />
+        ) : null}
+
         {order.bankAccounts.length > 0 && (
           <Card>
             <CardContent className="space-y-2 p-4 text-sm">
-              <h2 className="font-semibold">บัญชีโอนเงิน</h2>
+              <h2 className="font-semibold">ใช้บัญชีนี้โอน แล้วอัปสลิป</h2>
               {order.bankAccounts.map((b) => (
                 <div key={b.account_no} className="rounded border p-3">
                   <p>{b.bank}</p>

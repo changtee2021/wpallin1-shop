@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Copy, Download, RotateCcw, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
   reorderFromOrder,
 } from "@/lib/api.functions";
 import { getOrCreateCartSessionId } from "@/lib/cart-session";
+import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { formatDate, formatPrice } from "@/lib/format";
 import { useT } from "@/i18n";
@@ -28,6 +29,7 @@ function DealerDashboardPage() {
   const { t } = useT();
   const { session, loading: authLoading } = useAuth();
   const { refresh } = useCart();
+  const navigate = useNavigate();
   const [stats, setStats] = useState<{
     tier: string;
     orderCount: number;
@@ -72,7 +74,7 @@ function DealerDashboardPage() {
     if (!stats?.recentOrder) return;
     setReordering(true);
     try {
-      await reorderFromOrder({
+      const reordered = await reorderFromOrder({
         data: {
           orderId: stats.recentOrder.id,
           sessionId: getOrCreateCartSessionId(),
@@ -80,7 +82,16 @@ function DealerDashboardPage() {
         ...authOpts,
       });
       await refresh();
+      const ids = summaryItemIds(reordered.cart.items, { skus: reordered.skus });
+      if (!ids.length) {
+        toast.error("ออเดอร์นี้ไม่มีสินค้าที่สั่งซ้ำได้");
+        return;
+      }
       toast.success("เพิ่มรายการลงตะกร้าแล้ว");
+      void navigate({
+        to: "/cart/summary",
+        search: { items: serializeItemIds(ids) },
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
     } finally {

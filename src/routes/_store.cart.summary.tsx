@@ -33,7 +33,7 @@ import { formatPrice } from "@/lib/format";
 import type { QuotationBuyerInput } from "@/types/api/quotations";
 
 const summarySearchSchema = z.object({
-  items: z.string().min(1),
+  items: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_store/cart/summary")({
@@ -177,7 +177,7 @@ function CartSummaryPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 pb-8 sm:px-6">
+    <div className="mx-auto max-w-3xl px-4 py-8 pb-28 sm:px-6 md:pb-8">
       <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
         <Link to="/cart">
           <ArrowLeft className="size-4" />
@@ -274,7 +274,7 @@ function CartSummaryPage() {
             </p>
           ) : null}
           <Button
-            className="w-full bg-accent hover:bg-accent/90"
+            className="hidden min-h-11 w-full bg-accent tabular-nums transition-transform duration-150 hover:bg-accent/90 active:scale-[0.98] md:inline-flex"
             size="lg"
             disabled={selectedItems.some((item) => !(item.unitPrice > 0))}
             onClick={handleCheckout}
@@ -295,6 +295,18 @@ function CartSummaryPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t bg-background/95 p-3 backdrop-blur md:hidden">
+        <Button
+          className="min-h-11 w-full bg-accent tabular-nums transition-transform duration-150 hover:bg-accent/90 active:scale-[0.98]"
+          size="lg"
+          disabled={selectedItems.some((item) => !(item.unitPrice > 0))}
+          onClick={handleCheckout}
+        >
+          ชำระเงิน {formatPrice(payableTotal)}
+          <ArrowRight className="size-4" />
+        </Button>
+      </div>
 
       <QuotationPreviewDialog
         open={quoteDialogOpen}

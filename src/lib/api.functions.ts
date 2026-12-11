@@ -51,7 +51,8 @@ import {
   resolveCartForContext,
 } from "@/services/cart.service";
 import { placeOrder } from "@/services/checkout.service";
-import { listUserOrders, getOrderDetail } from "@/services/order.service";
+import { confirmPeakScanPayment } from "@/services/peak-payment.service";
+import { listUserOrders, getOrderDetail, getOrderLineItems } from "@/services/order.service";
 import {
   listAdminOrders,
   getAdminOrderDetail,
@@ -528,10 +529,28 @@ export const checkoutOrder = createServerFn({ method: "POST" })
     return placeOrder(context.supabase, context.userId, data);
   });
 
+export const refreshPeakPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ orderId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) =>
+    confirmPeakScanPayment(context.userId, data.orderId),
+  );
+
 export const fetchMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) =>
     listUserOrders(context.supabase, context.userId),
+  );
+
+export const fetchOrderItems = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ orderId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) =>
+    getOrderLineItems(context.supabase, context.userId, data.orderId),
   );
 
 export const fetchOrderDetail = createServerFn({ method: "GET" })
@@ -1675,6 +1694,7 @@ export {
   lookupProductBySku,
   resolveProductsBySkus,
   fetchFrequentOrderSkus,
+  fetchOrderExcelCatalog,
   searchOrderProducts,
 } from "@/lib/server-fns/wholesale";
 
