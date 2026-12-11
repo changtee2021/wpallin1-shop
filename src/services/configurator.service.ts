@@ -316,6 +316,9 @@ export async function addConfigurationToCart(
   const cart = await resolveCartForContext(supabase, ctx);
   const draft = config.config_json as ConfiguratorDraft;
   const unitPrice = Number(config.computed_price);
+  if (!(unitPrice > 0)) {
+    throw new Error("รายการสั่งทำนี้ยังไม่มีราคาขาย กรุณาสอบถามฝ่ายขาย");
+  }
   const fabric = await supabase
     .from("fabrics")
     .select("name")

@@ -16,6 +16,7 @@ export const th: Translations = {
   "nav.inspiration": "แรงบันดาลใจ",
   "nav.dealerRegister": "ตัวแทนจำหน่าย",
   "nav.about": "About Us",
+  "nav.store": "Store",
   "nav.contact": "Contact",
   "nav.login": "เข้าสู่ระบบ",
   "nav.signup": "สมัครสมาชิก",

@@ -252,7 +252,13 @@ function AdminDealersPage() {
                     </Button>
                   ) : null}
                   {app.status === "pending" ? (
-                    <div className="flex gap-2">
+                    <div className="flex flex-col items-end gap-2">
+                      {app.source === "web" ? (
+                        <p className="max-w-xs text-right text-xs text-muted-foreground">
+                          ส่งจากแบบฟอร์ม หลังอนุมัติให้กดออกรหัสผ่านใหม่แล้วส่งรหัสให้พาร์ทเนอร์
+                        </p>
+                      ) : null}
+                      <div className="flex gap-2">
                       <Button
                         size="sm"
                         disabled={approvingId === app.id}
@@ -270,6 +276,7 @@ function AdminDealersPage() {
                       >
                         ปฏิเสธ
                       </Button>
+                      </div>
                     </div>
                   ) : null}
                 </div>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { InlineRowsSkeleton } from "@/components/loading";
+import { ShopVariantPicker } from "@/components/shop/shop-variant-picker";
 import { ProductOptionSelectors } from "@/components/storefront/product-option-selectors";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,8 +18,9 @@ import {
   type ProductOptionGroupDto,
   type SelectedProductOptions,
 } from "@/domain/product-options";
-import { fetchProductOptionGroups } from "@/lib/api.functions";
+import { fetchCartItemEditorData } from "@/lib/api.functions";
 import type { CartItemDto } from "@/types/api/cart";
+import type { ProductPublicDto } from "@/types/api/products";
 
 type Props = {
   item: CartItemDto | null;
@@ -27,6 +29,7 @@ type Props = {
   onSave: (
     itemId: string,
     selectedOptions: SelectedProductOptions,
+    variantId?: string,
   ) => Promise<void>;
 };
 
@@ -38,22 +41,35 @@ export function CartItemOptionsSheet({
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [product, setProduct] = useState<ProductPublicDto | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string>("");
   const [optionGroups, setOptionGroups] = useState<ProductOptionGroupDto[]>([]);
   const [selectedOptions, setSelectedOptions] =
     useState<SelectedProductOptions>({});
 
   useEffect(() => {
     if (!open || !item?.productId || !item.optionsEditable) {
+      setProduct(null);
       setOptionGroups([]);
+      setLoadError(null);
+      setLoading(false);
       return;
     }
 
-    setSelectedOptions(item.selectedOptions);
+    let cancelled = false;
+    setSelectedVariantId(item.productId);
+    setSelectedOptions(item.selectedOptions ?? {});
     setLoading(true);
-    void fetchProductOptionGroups({ data: { productId: item.productId } })
-      .then((groups) => {
+    setLoadError(null);
+    void fetchCartItemEditorData({ data: { productId: item.productId } })
+      .then(({ product: loadedProduct, optionGroups: groups }) => {
+        if (cancelled) return;
+        setProduct(loadedProduct);
         setOptionGroups(groups);
-        if (groups.length && !Object.keys(item.selectedOptions).length) {
+        const current = item.selectedOptions ?? {};
+        if (groups.length && !Object.keys(current).length) {
           const initial: SelectedProductOptions = {};
           for (const group of groups) {
             if (group.choices[0]) {
@@ -63,20 +79,38 @@ export function CartItemOptionsSheet({
           setSelectedOptions(initial);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setProduct(null);
         setOptionGroups([]);
-        toast.error("โหลดตัวเลือกไม่สำเร็จ");
+        const message = err instanceof Error && err.message ? err.message : "โหลดตัวเลือกไม่สำเร็จ";
+        setLoadError(message);
+        toast.error(message);
       })
-      .finally(() => setLoading(false));
-  }, [open, item]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, item, attempt]);
 
   if (!item) return null;
+
+  const hasVariants = (product?.variants?.length ?? 0) > 1;
+  const hasAnyOptions = hasVariants || optionGroups.length > 0;
+  const selectedVariant =
+    product?.variants?.find((v) => v.id === selectedVariantId) ?? null;
 
   async function handleSave() {
     if (!item) return;
     setSaving(true);
     try {
-      await onSave(item.id, selectedOptions);
+      await onSave(
+        item.id,
+        selectedOptions,
+        hasVariants ? selectedVariantId : undefined,
+      );
       toast.success("อัปเดตตัวเลือกแล้ว");
       onOpenChange(false);
     } catch (err) {
@@ -95,23 +129,43 @@ export function CartItemOptionsSheet({
         <SheetHeader>
           <SheetTitle>แก้ไขตัวเลือก</SheetTitle>
           <SheetDescription className="line-clamp-2 text-left">
-            {item.productName}
+            {selectedVariant?.name ?? item.productName}
           </SheetDescription>
         </SheetHeader>
 
-        <div className="py-2">
-          {loading ? (
+        <div className="space-y-6 py-2">
+          {loading || (open && item.optionsEditable && !product && !loadError) ? (
             <InlineRowsSkeleton rows={4} className="py-4" />
-          ) : !optionGroups.length ? (
+          ) : loadError ? (
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-sm text-muted-foreground">{loadError}</p>
+              <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+                ลองอีกครั้ง
+              </Button>
+            </div>
+          ) : !hasAnyOptions ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               สินค้านี้ไม่มีตัวเลือกให้แก้ไข
             </p>
           ) : (
-            <ProductOptionSelectors
-              groups={optionGroups}
-              value={selectedOptions}
-              onChange={setSelectedOptions}
-            />
+            <>
+              {hasVariants && product ? (
+                <div className="-mt-6">
+                  <ShopVariantPicker
+                    product={product}
+                    selectedId={selectedVariantId}
+                    onSelect={(variant) => setSelectedVariantId(variant.id)}
+                  />
+                </div>
+              ) : null}
+              {optionGroups.length > 0 ? (
+                <ProductOptionSelectors
+                  groups={optionGroups}
+                  value={selectedOptions}
+                  onChange={setSelectedOptions}
+                />
+              ) : null}
+            </>
           )}
         </div>
 
@@ -119,7 +173,7 @@ export function CartItemOptionsSheet({
           <Button
             className="w-full bg-accent hover:bg-accent/90"
             size="lg"
-            disabled={saving || loading || !optionGroups.length}
+            disabled={saving || loading || Boolean(loadError) || !hasAnyOptions}
             onClick={() => void handleSave()}
           >
             {saving ? "กำลังบันทึก..." : "ยืนยันตัวเลือก"}

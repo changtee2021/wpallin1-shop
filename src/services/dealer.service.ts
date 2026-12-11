@@ -14,7 +14,7 @@ export type DealerApplicationInput = {
 
 export type DealerApplicationDto = {
   id: string;
-  userId: string;
+  userId: string | null;
   companyName: string;
   taxId: string | null;
   contactName: string | null;
@@ -37,7 +37,7 @@ const APPLICATION_SELECT =
 function mapApplicationRow(row: Record<string, unknown>): DealerApplicationDto {
   return {
     id: row.id as string,
-    userId: row.user_id as string,
+    userId: (row.user_id as string | null) ?? null,
     companyName: row.company_name as string,
     taxId: (row.tax_id as string | null) ?? null,
     contactName: (row.contact_name as string | null) ?? null,
@@ -135,6 +135,97 @@ export async function submitDealerApplication(
   return { id: inserted.id as string };
 }
 
+/**
+ * Visitor form for staff to open a vendor. No password is given to the visitor.
+ * A pending profile is stored so the existing approve flow can issue the dealer code.
+ */
+export async function submitPublicPartnerApplication(
+  supabase: SupabaseClient,
+  input: DealerApplicationInput,
+): Promise<{ id: string }> {
+  const email = input.contactEmail.trim().toLowerCase();
+  const contactName = input.contactName.trim();
+  const contactPhone = input.contactPhone.trim();
+  const { data: existing } = await supabase
+    .from("dealer_applications")
+    .select("id")
+    .eq("status", "pending")
+    .ilike("contact_email", email)
+    .maybeSingle();
+  if (existing) throw new Error("อีเมลนี้มีใบสมัครรอแอดมินเปิดบัญชีอยู่แล้ว");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("email", email)
+    .maybeSingle();
+  let userId = (profile?.id as string | undefined) ?? null;
+
+  if (userId && (await userHasDealerRole(supabase, userId))) {
+    throw new Error("อีเมลนี้เป็นพาร์ทเนอร์แล้ว ให้เข้าสู่ระบบด้วยรหัสที่แอดมินส่งให้");
+  }
+
+  if (!userId) {
+    const { generateTempPassword } = await import("@/services/dealer-account.service");
+    const { data: created, error: createErr } = await supabase.auth.admin.createUser({
+      email,
+      password: generateTempPassword(),
+      email_confirm: true,
+      user_metadata: { full_name: contactName },
+    });
+    if (createErr || !created.user) {
+      const message = createErr?.message ?? "";
+      if (/already|registered|exists/i.test(message)) {
+        throw new Error("อีเมลนี้มีบัญชีอยู่แล้ว ให้เข้าสู่ระบบ หรือใช้อีเมลอื่นในใบสมัคร");
+      }
+      throw new Error("ส่งใบสมัครไม่สำเร็จ");
+    }
+    userId = created.user.id;
+    const { error: profileErr } = await supabase.from("profiles").upsert(
+      {
+        id: userId,
+        email,
+        full_name: contactName,
+        phone: contactPhone,
+        customer_type: "juristic",
+        company_tax_id: input.taxId?.trim() || null,
+        account_status: "pending",
+        must_change_password: true,
+      },
+      { onConflict: "id" },
+    );
+    if (profileErr) {
+      await supabase.auth.admin.deleteUser(userId);
+      throw new Error("ส่งใบสมัครไม่สำเร็จ");
+    }
+  }
+
+  const { data: inserted, error } = await supabase
+    .from("dealer_applications")
+    .insert({
+      user_id: userId,
+      company_name: input.companyName.trim(),
+      tax_id: input.taxId?.trim() || null,
+      contact_name: contactName,
+      contact_phone: contactPhone,
+      contact_email: email,
+      business_type: input.businessType ?? null,
+      address: input.address?.trim() || null,
+      status: "pending",
+      source: "web",
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { notifyStaff } = await import("@/services/notification.service");
+  await notifyStaff(supabase, "dealer_app_pending", {
+    companyName: input.companyName,
+    applicationId: inserted.id,
+  });
+  return { id: inserted.id as string };
+}
+
 export async function listDealerApplications(
   supabase: SupabaseClient,
   status?: string,
@@ -150,7 +241,9 @@ export async function listDealerApplications(
   if (error) throw new Error(error.message);
 
   const apps = (data ?? []).map((row) => mapApplicationRow(row));
-  const userIds = [...new Set(apps.map((app) => app.userId))];
+  const userIds = [
+    ...new Set(apps.map((app) => app.userId).filter((id): id is string => Boolean(id))),
+  ];
   if (userIds.length === 0) return apps;
 
   const { data: profiles } = await supabase
@@ -165,7 +258,7 @@ export async function listDealerApplications(
   );
   return apps.map((app) => ({
     ...app,
-    dealerCode: codes.get(app.userId) ?? null,
+    dealerCode: app.userId ? (codes.get(app.userId) ?? null) : null,
   }));
 }
 
@@ -185,6 +278,11 @@ export async function approveDealerApplication(
   if (!app) throw new Error("ไม่พบใบสมัคร");
   if (app.status !== "pending") {
     throw new Error("ใบสมัครนี้ดำเนินการแล้ว");
+  }
+  if (!app.user_id) {
+    throw new Error(
+      "ใบสมัครนี้ยังไม่มีบัญชี เปิดเวนเดอร์จากข้อมูลผู้สมัครในหน้าแอดมินก่อน",
+    );
   }
 
   const { error: updateErr } = await supabase

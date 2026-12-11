@@ -44,6 +44,7 @@ type CartContextValue = {
   updateItemOptions: (
     itemId: string,
     selectedOptions: Record<string, string>,
+    variantId?: string,
   ) => Promise<void>;
 };
 
@@ -178,10 +179,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const updateItemOptions = useCallback(
-    async (itemId: string, selectedOptions: Record<string, string>) => {
+    async (
+      itemId: string,
+      selectedOptions: Record<string, string>,
+      variantId?: string,
+    ) => {
       const sessionId = getOrCreateCartSessionId();
       const data = await saveCartItemOptions({
-        data: { sessionId, itemId, selectedOptions },
+        data: { sessionId, itemId, selectedOptions, variantId },
         ...fnOpts,
       });
       setCart(data);

@@ -19,6 +19,7 @@ import { BrandPageError } from "@/components/brand/page-states";
 import { ProductCard } from "@/components/brand/product-card";
 import { ProjectCard } from "@/components/brand/project-card";
 import { SectionHeading } from "@/components/brand/section-heading";
+import { LineMonoIcon } from "@/components/icons/brand/line-mono";
 import {
   Accordion,
   AccordionContent,
@@ -412,29 +413,32 @@ function ProductDetailPage() {
             ))}
           </dl>
 
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <ContactLineButton className="sm:flex-1" />
+          <div className="mt-10 flex gap-3">
             <Button
               size="lg"
-              variant="outline"
-              className="h-12 rounded-full px-7 sm:flex-1"
+              className="group h-12 flex-1 rounded-full bg-primary px-7 text-primary-foreground hover:bg-primary-deep"
               asChild
             >
-              {product.catalogSlug ? (
-                <Link to="/catalogs/$id" params={{ id: product.catalogSlug }}>
-                  <BookOpen className="mr-2 size-4" aria-hidden />
-                  {pick({ th: "ดูแคตตาล็อก", en: "View catalogue" })}
-                </Link>
-              ) : (
-                <a href="#downloads" onClick={scrollToSection}>
-                  <BookOpen className="mr-2 size-4" aria-hidden />
-                  {pick({
-                    th: "แคตตาล็อกและเอกสาร",
-                    en: "Catalogue & documents",
-                  })}
-                </a>
-              )}
+              <Link to="/contact" search={{ topic: "dealer" }}>
+                {pick({
+                  th: "สมัครเป็นตัวแทนกับเรา",
+                  en: "Become a dealer",
+                })}
+                <ArrowRight
+                  className="ml-2 size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </Link>
             </Button>
+            <a
+              href={siteConfig.lineUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`LINE ${siteConfig.lineId}`}
+              className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-[#06C755] text-white transition-colors hover:bg-[#05b34c]"
+            >
+              <LineMonoIcon className="size-6" aria-hidden />
+            </a>
           </div>
           <div className="mt-6 border-t border-border pt-6">
             <p className="text-sm text-muted-foreground">

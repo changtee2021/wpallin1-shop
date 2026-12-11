@@ -5,18 +5,21 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import {
-  ArrowLeft,
   ArrowUpRight,
+  ChevronRight,
   Loader2,
   MessageCircle,
   Minus,
   Plus,
   ShoppingCart,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+import { useWscCustomQuote } from "@/hooks/use-wsc-custom-quote";
 import { toast } from "sonner";
 
 import { ArrowFillButton } from "@/components/brand/arrow-fill-link";
+import { LineMonoIcon } from "@/components/icons/brand/line-mono";
 import { SectionHeading } from "@/components/brand/section-heading";
 import {
   DealerGateDialog,
@@ -27,6 +30,10 @@ import {
   ShopProductCard,
   ShopProductPrice,
 } from "@/components/shop/shop-product-card";
+import { ShopProductInfo } from "@/components/shop/shop-product-info";
+import { ShopVariantPicker } from "@/components/shop/shop-variant-picker";
+import { isSewingShopSku } from "@/components/shop/preview/sewing-curtain";
+import { WpCustomConfigurator } from "@/components/shop/wp-custom-configurator";
 import { ProductImage } from "@/components/storefront/product-image";
 import { ProductOptionSelectors } from "@/components/storefront/product-option-selectors";
 import { Button } from "@/components/ui/button";
@@ -37,6 +44,9 @@ import {
   type SelectedProductOptions,
 } from "@/domain/product-options";
 import { useAuth } from "@/hooks/use-auth";
+import { useChatUi } from "@/hooks/use-chat-ui";
+import { getGuestChatSessionId } from "@/hooks/use-chat-session";
+import { sendChatMessage } from "@/lib/api.functions";
 import { useCart } from "@/hooks/use-cart";
 import { useMemberProductPrices } from "@/hooks/use-member-product-prices";
 import { fetchProductBySlug, fetchPublicProducts } from "@/lib/api.functions";
@@ -49,45 +59,7 @@ import {
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 import type { ApiListResponse } from "@/types/api/common";
-import type { ProductPublicDto } from "@/types/api/products";
-
-const ATTRIBUTE_LABELS: Record<string, string> = {
-  color: "สี",
-  material: "วัสดุ",
-  opacity: "ความทึบแสง",
-  style: "สไตล์",
-  size: "ขนาด",
-  width: "ความกว้าง",
-  height: "ความสูง",
-  length: "ความยาว",
-  pattern: "ลวดลาย",
-  finish: "พื้นผิว",
-  warranty: "การรับประกัน",
-  origin: "แหล่งผลิต",
-  brand: "แบรนด์",
-  fabric: "เนื้อผ้า",
-  pack: "แพ็ก",
-  composition: "ส่วนผสม",
-  uv_blockage: "กันยูวี",
-  openness: "ช่องแสง",
-  thickness: "ความหนา",
-  fabric_width: "หน้ากว้างผ้า",
-  fire_rating: "กันลามไฟ",
-};
-
-function formatAttrLabel(key: string): string {
-  return (
-    ATTRIBUTE_LABELS[key] ??
-    key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-  );
-}
-
-function formatAttrValue(value: unknown): string {
-  if (typeof value === "boolean") return value ? "ใช่" : "ไม่";
-  if (Array.isArray(value)) return value.map(String).join(", ");
-  if (value && typeof value === "object") return JSON.stringify(value);
-  return String(value);
-}
+import type { ProductPublicDto, ProductVariantDto } from "@/types/api/products";
 
 export const Route = createFileRoute("/_store/shop/$slug")({
   loader: async ({ params }) => {
@@ -98,10 +70,25 @@ export const Route = createFileRoute("/_store/shop/$slug")({
     const related: ProductPublicDto[] = product.categorySlug
       ? await (
           fetchPublicProducts({
-            data: { category: product.categorySlug, page: 1, pageSize: 9 },
+            data: {
+              category: product.categorySlug,
+              page: 1,
+              pageSize: 12,
+              groupVariants: true,
+            },
           }) as Promise<ApiListResponse<ProductPublicDto>>
         )
-          .then((res) => res.data.filter((p) => p.id !== product.id))
+          .then((res) =>
+            res.data.filter(
+              (item) =>
+                item.id !== product.id &&
+                !(
+                  product.familyName &&
+                  item.familyName === product.familyName &&
+                  item.categorySlug === product.categorySlug
+                ),
+            ),
+          )
           .catch(() => [])
       : [];
     return { product, related: related.slice(0, 8) };
@@ -160,22 +147,6 @@ function DetailSkeleton() {
   );
 }
 
-function SectionKicker({
-  index,
-  children,
-}: {
-  index: string;
-  children: string;
-}) {
-  return (
-    <h2 className="brand-kicker flex items-center gap-3 text-primary">
-      <span className="brand-index text-muted-foreground">{index}</span>
-      <span aria-hidden className="h-px w-8 bg-border" />
-      {children}
-    </h2>
-  );
-}
-
 function QtyStepper({
   value,
   min,
@@ -222,14 +193,57 @@ function QtyStepper({
   );
 }
 
+function variantImage(variant: ProductVariantDto, variants: ProductVariantDto[], fallback: string | null) {
+  if (variant.imageUrl) return variant.imageUrl;
+  if (!variant.color) return fallback;
+  return variants.find((item) => item.color === variant.color && item.imageUrl)?.imageUrl ?? null;
+}
+
 function ShopProductPage() {
   const { product, related } = Route.useLoaderData();
   const navigate = useNavigate();
   const { user, isDealer, loading: authLoading } = useAuth();
+  const { openChat } = useChatUi();
   const { addItem } = useCart();
-  const dealerPrices = useMemberProductPrices([product]);
+  const variants = product.variants ?? [];
+  const [selection, setSelection] = useState({ productId: product.id, variantId: product.id });
+  const selectedId = selection.productId === product.id ? selection.variantId : product.id;
+  const selected =
+    variants.find((variant) => variant.id === selectedId) ??
+    variants.find((variant) => variant.id === product.id) ??
+    null;
+  const view: ProductPublicDto = selected
+    ? {
+        ...product,
+        id: selected.id,
+        slug: selected.slug,
+        sku: selected.sku,
+        name: selected.name,
+        retailPrice: selected.retailPrice,
+        imageUrl: variantImage(selected, variants, product.imageUrl),
+        description: selected.description ?? product.description,
+        stock: selected.stock ?? product.stock,
+        moq: selected.moq ?? product.moq,
+        leadTimeDays: selected.leadTimeDays ?? product.leadTimeDays,
+        unit: selected.unit ?? product.unit,
+        attributes: selected.attributes ?? product.attributes,
+      }
+    : product;
+  const priceTargets = useMemo(
+    () =>
+      variants.length > 1
+        ? variants.map((variant) => ({
+            ...product,
+            id: variant.id,
+            retailPrice: variant.retailPrice,
+          }))
+        : [product],
+    [product, variants],
+  );
+  const dealerPrices = useMemberProductPrices(priceTargets);
   const relatedPrices = useMemberProductPrices(related);
   const [qty, setQty] = useState(Math.max(1, product.moq));
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<"cart" | "buy" | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] =
@@ -241,40 +255,100 @@ function ShopProductPage() {
       return initial;
     });
 
+  const displayImage = (() => {
+    for (const group of [...product.optionGroups].reverse()) {
+      const key = selectedOptions[group.groupKey];
+      const choice = group.choices.find((item) => item.key === key && item.imageUrl);
+      if (choice?.imageUrl) return choice.imageUrl;
+    }
+    return view.imageUrl;
+  })();
   const { priceDelta } = buildOptionSnapshot(
     product.optionGroups,
     selectedOptions,
   );
-  const dealerBase = dealerPrices[product.id];
+  const dealerBase = dealerPrices[view.id];
   const pricedProduct = {
-    ...product,
-    retailPrice: product.retailPrice > 0 ? product.retailPrice + priceDelta : 0,
+    ...view,
+    retailPrice: view.retailPrice > 0 ? view.retailPrice + priceDelta : 0,
   };
   const dealerPrice = dealerBase != null ? dealerBase + priceDelta : undefined;
-  const unitPrice =
-    dealerPrice != null && dealerPrice < pricedProduct.retailPrice
+  const sizedCustom =
+    isSewingShopSku(product.sku) ||
+    product.optionGroups.some((group) => group.groupKey === "width_mm");
+  const customQuote = useWscCustomQuote({
+    enabled: sizedCustom,
+    productId: view.id,
+    qty,
+    selected: selectedOptions,
+  });
+  const listPrice =
+    dealerPrice != null &&
+    dealerPrice > 0 &&
+    (pricedProduct.retailPrice <= 0 || dealerPrice < pricedProduct.retailPrice)
       ? dealerPrice
       : pricedProduct.retailPrice;
+  const unitPrice = sizedCustom
+    ? customQuote.lineTotal != null && qty > 0
+      ? customQuote.lineTotal / qty
+      : 0
+    : listPrice;
 
   const gateProduct: DealerGateProduct = {
-    name: product.name,
-    sku: product.sku,
-    slug: product.slug,
-    imageUrl: product.imageUrl,
+    name: view.name,
+    sku: view.sku,
+    slug: view.slug,
+    imageUrl: view.imageUrl,
   };
   const lineAskHref = lineOaMessageUrl(
-    `สอบถามสินค้า ${product.name} (SKU ${product.sku})`,
+    `สอบถามสินค้า ${view.name} (SKU ${view.sku})`,
   );
+
+  async function askAboutProduct() {
+    if (asking) return;
+    setAsking(true);
+    try {
+      const guestSessionId = user ? undefined : getGuestChatSessionId();
+      const cardPrice =
+        unitPrice > 0 ? Math.round(unitPrice * 100) / 100 : view.retailPrice;
+      await sendChatMessage({
+        data: {
+          guestSessionId,
+          body: `สอบถามสินค้า ${view.name}${view.sku ? ` · SKU ${view.sku}` : ""}`,
+          locale: "th",
+          context: { page_url: `/shop/${product.slug}` },
+          metadata: {
+            kind: "product",
+            productCards: [
+              {
+                id: view.id,
+                name: view.name,
+                slug: (view.slug || product.slug).replace(/^erp-/, ""),
+                imageUrl: displayImage ?? view.imageUrl,
+                price: cardPrice,
+                productType: view.productType,
+              },
+            ],
+          },
+        },
+      });
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        openChat();
+      } else {
+        void navigate({ to: "/chat" });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "เปิดแชทไม่สำเร็จ");
+    } finally {
+      setAsking(false);
+    }
+  }
 
   async function handlePurchase(mode: "cart" | "buy") {
     if (authLoading) return;
-    if (!isDealer) {
-      setGateOpen(true);
-      return;
-    }
     setBusy(mode);
     try {
-      await addItem(product.id, qty, selectedOptions);
+      await addItem(view.id, qty, selectedOptions);
       if (mode === "buy") {
         void navigate({ to: "/cart" });
       } else {
@@ -292,34 +366,14 @@ function ShopProductPage() {
     }
   }
 
-  const facts = [
-    { label: "รหัสสินค้า", value: product.sku },
-    ...(product.categoryName
-      ? [{ label: "หมวด", value: product.categoryName }]
-      : []),
-    {
-      label: "สถานะ",
-      value:
-        product.productType === "standard" && product.stock > 0
-          ? `พร้อมส่ง · ${product.stock.toLocaleString()} ${product.unit ?? "ชิ้น"}`
-          : productAvailabilityLabel(product),
-    },
-    {
-      label: "สั่งขั้นต่ำ",
-      value: `${product.moq} ${product.unit ?? "ชิ้น"}`,
-    },
-    ...(product.leadTimeDays != null
-      ? [{ label: "ระยะผลิต", value: `${product.leadTimeDays} วัน` }]
-      : []),
-  ];
-
-  const attributeEntries = product.attributes
-    ? Object.entries(product.attributes).filter(
-        ([, value]) => value != null && value !== "",
-      )
-    : [];
-
-  const buyButtons = (compact: boolean) => (
+  const buyButtons = (compact: boolean) =>
+    sizedCustom && !(customQuote.lineTotal != null && customQuote.lineTotal > 0) ? (
+      <p className={cn("text-sm text-muted-foreground", compact ? "flex-1" : "min-w-44")}>
+        {customQuote.loading
+          ? "กำลังคิดราคา..."
+          : customQuote.error ?? "ใส่ความกว้างและความสูงเป็นเซนติเมตร"}
+      </p>
+    ) : unitPrice > 0 ? (
     <>
       <ArrowFillButton
         onLight
@@ -348,84 +402,193 @@ function ShopProductPage() {
         <span className={cn(compact ? "sr-only" : "ml-2")}>ใส่ตะกร้า</span>
       </Button>
     </>
+  ) : (
+    <a
+      href={lineAskHref}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(
+        "inline-flex h-11 min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground",
+        compact ? "flex-1" : "min-w-44",
+      )}
+    >
+      สอบถามราคา
+    </a>
   );
 
   return (
-    <div className="pb-28 md:pb-0">
+    <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground"
+          className="flex min-w-0 items-center gap-1.5 overflow-hidden text-sm text-muted-foreground"
         >
           <Link
             to="/shop"
-            className="inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:text-primary/80"
+            className="inline-flex min-h-9 shrink-0 items-center font-medium text-primary hover:underline"
           >
-            <ArrowLeft className="size-4" aria-hidden />
-            Shop
+            ร้านค้า
           </Link>
-          {product.categorySlug ? (
+          {product.categorySlug && product.categoryName ? (
             <>
-              <span aria-hidden className="h-px w-4 bg-border" />
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
               <Link
                 to="/shop"
                 search={{ category: product.categorySlug }}
-                className="inline-flex min-h-11 items-center hover:text-foreground"
+                className="inline-flex min-h-9 shrink-0 items-center text-primary hover:underline"
               >
                 {product.categoryName}
               </Link>
             </>
           ) : null}
+          {product.familyName && product.familyName !== view.name ? (
+            <>
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
+              <Link
+                to="/shop"
+                search={{
+                  category: product.categorySlug ?? undefined,
+                  search: product.familyName,
+                }}
+                className="hidden min-h-9 shrink-0 items-center text-primary hover:underline sm:inline-flex"
+              >
+                {product.familyName}
+              </Link>
+            </>
+          ) : null}
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
+          <span
+            aria-current="page"
+            className="min-w-0 truncate text-foreground/80"
+          >
+            {view.name}
+          </span>
         </nav>
       </div>
 
-      <section className="mx-auto grid max-w-7xl gap-10 px-4 pt-4 pb-16 sm:px-6 md:grid-cols-[1.05fr_1fr] lg:gap-20 lg:px-8 lg:pb-24">
-        <div className="md:sticky md:top-28 md:self-start">
-          <div className="aspect-[4/5] overflow-hidden rounded-sm bg-surface">
-            <ProductImage src={product.imageUrl} alt={product.name} />
+      <section className="mx-auto max-w-7xl px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pb-24">
+        {product.productType === "custom" && product.optionGroups.length > 0 ? (
+          <>
+          <WpCustomConfigurator
+            product={product}
+            selected={selectedOptions}
+            onChange={setSelectedOptions}
+            price={
+              sizedCustom ? (
+                <p className="text-2xl font-medium tabular-nums">
+                  {customQuote.lineTotal != null
+                    ? `฿${customQuote.lineTotal.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                    : customQuote.loading
+                      ? "กำลังคิดราคา..."
+                      : "ใส่ขนาดเพื่อดูราคา"}
+                  {customQuote.billableQty != null ? (
+                    <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                      พื้นที่คิดราคา {customQuote.billableQty.toLocaleString("th-TH", { maximumFractionDigits: 4 })} ตร.หลา รวมภาษี
+                    </span>
+                  ) : null}
+                </p>
+              ) : (
+              <ShopProductPrice
+                product={pricedProduct}
+                dealerPrice={dealerPrice}
+                size="lg"
+              />
+              )
+            }
+            quantity={
+              <QtyStepper
+                value={qty}
+                min={Math.max(1, view.moq)}
+                onChange={setQty}
+              />
+            }
+            actions={buyButtons(false)}
+          />
+          <div className="mt-4 flex items-center gap-2 px-1">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-full px-4"
+              disabled={asking}
+              onClick={() => void askAboutProduct()}
+            >
+              {asking ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <MessageCircle className="size-4" aria-hidden />
+              )}
+              สอบถามสินค้า
+            </Button>
+            <a
+              href={lineAskHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="ถามทาง LINE"
+              title="ถามทาง LINE"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-border text-[#06C755] transition-colors hover:bg-muted"
+            >
+              <LineMonoIcon className="size-5" aria-hidden />
+            </a>
+          </div>
+          </>
+        ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="lg:sticky lg:top-28 lg:col-span-6 lg:self-start">
+          <div className="flex aspect-square items-center justify-center overflow-hidden rounded-[28px] bg-white p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] ring-1 ring-black/5">
+            <ProductImage
+              key={view.id}
+              src={displayImage}
+              alt={view.name}
+              className="object-contain"
+            />
           </div>
         </div>
 
-        <div className="md:pt-4">
-          <p className="hero-blur-in brand-kicker flex items-center gap-3 text-primary">
-            <span aria-hidden className="h-px w-8 bg-accent" />
-            {productAvailabilityLabel(product)}
+        <div className="lg:col-span-6">
+          <p className="text-sm font-medium text-primary">
+            {productAvailabilityLabel(view)}
+            {product.categoryName ? ` · ${product.categoryName}` : ""}
           </p>
-          <h1 className="mt-5 text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.1] font-medium tracking-tight text-balance text-foreground">
-            {product.name}
+          <h1 className="mt-3 text-[clamp(1.6rem,3.2vw,2.5rem)] leading-[1.2] font-medium tracking-tight break-words text-balance text-foreground">
+            {view.name}
           </h1>
+          {(product.variantCount ?? 0) > 1 &&
+          product.familyName &&
+          product.familyName !== product.name ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              รุ่น {product.familyName}
+            </p>
+          ) : null}
 
-          <div className="mt-8">
+          <div className="mt-6">
             <ShopProductPrice
               product={pricedProduct}
               dealerPrice={dealerPrice}
               size="lg"
             />
-            {!isDealer && !authLoading && product.retailPrice > 0 ? (
+            {!isDealer && !authLoading && view.retailPrice > 0 ? (
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                ราคาปลีกแนะนำ ร้านค้าที่เป็นตัวแทนเห็นราคาตัวแทนหลังเข้าสู่ระบบ{" "}
+                ราคาปลีก สั่งได้หลังเข้าสู่ระบบ ราคาโรงงานต้องสมัครเวนเดอร์และรอการอนุมัติ{" "}
                 <button
                   type="button"
                   onClick={() => setGateOpen(true)}
                   className="min-h-8 font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  {user ? "เปิดบัญชีตัวแทน" : "เข้าสู่ระบบ / เปิดบัญชี"}
+                  สมัครเป็นพาร์ทเนอร์
                 </button>
               </p>
             ) : null}
           </div>
 
-          <dl className="mt-10 divide-y divide-border border-y border-border">
-            {facts.map((fact) => (
-              <div
-                key={fact.label}
-                className="grid grid-cols-[6.5rem_1fr] gap-4 py-3 text-sm"
-              >
-                <dt className="text-muted-foreground">{fact.label}</dt>
-                <dd className="text-foreground">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <ShopVariantPicker
+            product={product}
+            selectedId={view.id}
+            onSelect={(variant) => {
+              setSelection({ productId: product.id, variantId: variant.id });
+              const nextMoq = Math.max(1, variant.moq ?? product.moq);
+              setQty((current) => (current < nextMoq ? nextMoq : current));
+            }}
+          />
 
           {product.optionGroups.length > 0 ? (
             <div className="mt-8">
@@ -440,7 +603,7 @@ function ShopProductPage() {
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
             <QtyStepper
               value={qty}
-              min={Math.max(1, product.moq)}
+              min={Math.max(1, view.moq)}
               onChange={setQty}
             />
             {unitPrice > 0 ? (
@@ -457,54 +620,43 @@ function ShopProductPage() {
             {buyButtons(false)}
           </div>
 
-          <a
-            href={lineAskHref}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <MessageCircle className="size-4" aria-hidden />
-            ถามเรื่องสินค้านี้กับเซลทาง LINE
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </a>
-
-          {product.description ? (
-            <div className="mt-14">
-              <SectionKicker index="01">รายละเอียด</SectionKicker>
-              <p className="mt-5 text-base leading-8 whitespace-pre-line text-pretty text-foreground/85">
-                {product.description}
-              </p>
-            </div>
-          ) : null}
-
-          {attributeEntries.length > 0 ? (
-            <div className="mt-14">
-              <SectionKicker index={product.description ? "02" : "01"}>
-                สเปก
-              </SectionKicker>
-              <dl className="mt-5 divide-y divide-border border-y border-border">
-                {attributeEntries.map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-4 py-3 text-sm"
-                  >
-                    <dt className="text-muted-foreground">
-                      {formatAttrLabel(key)}
-                    </dt>
-                    <dd>{formatAttrValue(value)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ) : null}
+          <div className="mt-5 flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-full px-4"
+              disabled={asking}
+              onClick={() => void askAboutProduct()}
+            >
+              {asking ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <MessageCircle className="size-4" aria-hidden />
+              )}
+              สอบถามสินค้า
+            </Button>
+            <a
+              href={lineAskHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="ถามทาง LINE"
+              title="ถามทาง LINE"
+              className="inline-flex size-11 items-center justify-center rounded-full border border-border text-[#06C755] transition-colors hover:bg-muted"
+            >
+              <LineMonoIcon className="size-5" aria-hidden />
+            </a>
+          </div>
         </div>
+        </div>
+        )}
+        <ShopProductInfo product={view} />
       </section>
 
       {related.length > 0 ? (
         <section className="border-t border-border bg-surface/50">
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
             <SectionHeading
-              kicker="More in this category"
+              kicker="สินค้าในหมวดนี้"
               title={product.categoryName ?? "สินค้าที่เกี่ยวข้อง"}
               action={
                 <Link
@@ -517,7 +669,7 @@ function ShopProductPage() {
                 </Link>
               }
             />
-            <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-4">
+            <div className="mt-10 grid grid-cols-2 gap-x-3 gap-y-8 min-[480px]:gap-x-4 sm:gap-x-6 md:grid-cols-4">
               {related.map((item) => (
                 <ShopProductCard
                   key={item.id}
@@ -531,8 +683,8 @@ function ShopProductPage() {
       ) : null}
 
       <div
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 backdrop-blur md:hidden"
-        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        className="fixed inset-x-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden"
+        style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex items-center gap-2">{buyButtons(true)}</div>
       </div>

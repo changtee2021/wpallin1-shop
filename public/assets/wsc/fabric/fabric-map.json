@@ -1,0 +1,615 @@
+{
+  "paired": [
+    {
+      "catalog": "WPD001",
+      "spec": "CTT001",
+      "roller": "WSC-RB-T001",
+      "vertical": "WSC-VB-T001",
+      "image": "assets/wsc/fabric/WSC-RB-T001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPD002",
+      "spec": "CTT002",
+      "roller": "WSC-RB-T002",
+      "vertical": "WSC-VB-T002",
+      "image": "assets/wsc/fabric/WSC-RB-T002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPD003",
+      "spec": "CTT003",
+      "roller": "WSC-RB-T003",
+      "vertical": "WSC-VB-T003",
+      "image": "assets/wsc/fabric/WSC-RB-T003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPD004",
+      "spec": "CTT004",
+      "roller": "WSC-RB-T004",
+      "vertical": "WSC-VB-T004",
+      "image": "assets/wsc/fabric/WSC-RB-T004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1001",
+      "spec": "CTS1001",
+      "roller": "WSC-RB-S1001",
+      "vertical": "WSC-VB-S1001",
+      "image": "assets/wsc/fabric/WSC-RB-S1001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1002",
+      "spec": "CTS1002",
+      "roller": "WSC-RB-S1002",
+      "vertical": "WSC-VB-S1002",
+      "image": "assets/wsc/fabric/WSC-RB-S1002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1003",
+      "spec": "CTS1003",
+      "roller": "WSC-RB-S1003",
+      "vertical": "WSC-VB-S1003",
+      "image": "assets/wsc/fabric/WSC-RB-S1003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1004",
+      "spec": "CTS1004",
+      "roller": "WSC-RB-S1004",
+      "vertical": "WSC-VB-S1004",
+      "image": "assets/wsc/fabric/WSC-RB-S1004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1005",
+      "spec": "CTS1005",
+      "roller": "WSC-RB-S1005",
+      "vertical": "WSC-VB-S1005",
+      "image": "assets/wsc/fabric/WSC-RB-S1005.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1006",
+      "spec": "CTS1006",
+      "roller": "WSC-RB-S1006",
+      "vertical": "WSC-VB-S1006",
+      "image": "assets/wsc/fabric/WSC-RB-S1006.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR1007",
+      "spec": "CTS1007",
+      "roller": "WSC-RB-S1007",
+      "vertical": "WSC-VB-S1007",
+      "image": "assets/wsc/fabric/WSC-RB-S1007.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3001",
+      "spec": "CTS3001",
+      "roller": "WSC-RB-S3001",
+      "vertical": "WSC-VB-S3001",
+      "image": "assets/wsc/fabric/WSC-RB-S3001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3002",
+      "spec": "CTS3002",
+      "roller": "WSC-RB-S3002",
+      "vertical": "WSC-VB-S3002",
+      "image": "assets/wsc/fabric/WSC-RB-S3002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3003",
+      "spec": "CTS3003",
+      "roller": "WSC-RB-S3003",
+      "vertical": "WSC-VB-S3003",
+      "image": "assets/wsc/fabric/WSC-RB-S3003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3004",
+      "spec": "CTS3004",
+      "roller": "WSC-RB-S3004",
+      "vertical": "WSC-VB-S3004",
+      "image": "assets/wsc/fabric/WSC-RB-S3004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3005",
+      "spec": "CTS3005",
+      "roller": "WSC-RB-S3005",
+      "vertical": "WSC-VB-S3005",
+      "image": "assets/wsc/fabric/WSC-RB-S3005.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3006",
+      "spec": "CTS3006",
+      "roller": "WSC-RB-S3006",
+      "vertical": "WSC-VB-S3006",
+      "image": "assets/wsc/fabric/WSC-RB-S3006.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3007",
+      "spec": "CTS3007",
+      "roller": "WSC-RB-S3007",
+      "vertical": "WSC-VB-S3007",
+      "image": "assets/wsc/fabric/WSC-RB-S3007.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3008",
+      "spec": "CTS3008",
+      "roller": "WSC-RB-S3008",
+      "vertical": "WSC-VB-S3008",
+      "image": "assets/wsc/fabric/WSC-RB-S3008.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3009",
+      "spec": "CTS3009",
+      "roller": "WSC-RB-S3009",
+      "vertical": "WSC-VB-S3009",
+      "image": "assets/wsc/fabric/WSC-RB-S3009.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3010",
+      "spec": "CTS3010",
+      "roller": "WSC-RB-S3010",
+      "vertical": "WSC-VB-S3010",
+      "image": "assets/wsc/fabric/WSC-RB-S3010.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3011",
+      "spec": "CTS3011",
+      "roller": "WSC-RB-S3011",
+      "vertical": "WSC-VB-S3011",
+      "image": "assets/wsc/fabric/WSC-RB-S3011.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3012",
+      "spec": "CTS3012",
+      "roller": "WSC-RB-S3012",
+      "vertical": "WSC-VB-S3012",
+      "image": "assets/wsc/fabric/WSC-RB-S3012.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3013",
+      "spec": "CTS3013",
+      "roller": "WSC-RB-S3013",
+      "vertical": "WSC-VB-S3013",
+      "image": "assets/wsc/fabric/WSC-RB-S3013.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3014",
+      "spec": "CTS3014",
+      "roller": "WSC-RB-S3014",
+      "vertical": "WSC-VB-S3014",
+      "image": "assets/wsc/fabric/WSC-RB-S3014.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3015",
+      "spec": "CTS3015",
+      "roller": "WSC-RB-S3015",
+      "vertical": "WSC-VB-S3015",
+      "image": "assets/wsc/fabric/WSC-RB-S3015.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR3016",
+      "spec": "CTS3016",
+      "roller": "WSC-RB-S3016",
+      "vertical": "WSC-VB-S3016",
+      "image": "assets/wsc/fabric/WSC-RB-S3016.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5001",
+      "spec": "CTS5001",
+      "roller": "WSC-RB-S5001",
+      "vertical": "WSC-VB-S5001",
+      "image": "assets/wsc/fabric/WSC-RB-S5001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5002",
+      "spec": "CTS5002",
+      "roller": "WSC-RB-S5002",
+      "vertical": "WSC-VB-S5002",
+      "image": "assets/wsc/fabric/WSC-RB-S5002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5003",
+      "spec": "CTS5003",
+      "roller": "WSC-RB-S5003",
+      "vertical": "WSC-VB-S5003",
+      "image": "assets/wsc/fabric/WSC-RB-S5003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5004",
+      "spec": "CTS5004",
+      "roller": "WSC-RB-S5004",
+      "vertical": "WSC-VB-S5004",
+      "image": "assets/wsc/fabric/WSC-RB-S5004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5005",
+      "spec": "CTS5005",
+      "roller": "WSC-RB-S5005",
+      "vertical": "WSC-VB-S5005",
+      "image": "assets/wsc/fabric/WSC-RB-S5005.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5006",
+      "spec": "CTS5006",
+      "roller": "WSC-RB-S5006",
+      "vertical": "WSC-VB-S5006",
+      "image": "assets/wsc/fabric/WSC-RB-S5006.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5007",
+      "spec": "CTS5007",
+      "roller": "WSC-RB-S5007",
+      "vertical": "WSC-VB-S5007",
+      "image": "assets/wsc/fabric/WSC-RB-S5007.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5008",
+      "spec": "CTS5008",
+      "roller": "WSC-RB-S5008",
+      "vertical": "WSC-VB-S5008",
+      "image": "assets/wsc/fabric/WSC-RB-S5008.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPR5009",
+      "spec": "CTS5009",
+      "roller": "WSC-RB-S5009",
+      "vertical": "WSC-VB-S5009",
+      "image": "assets/wsc/fabric/WSC-RB-S5009.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB003",
+      "spec": "CTB2003",
+      "roller": "WSC-RB-B2003",
+      "vertical": "WSC-VB-B2003",
+      "image": "assets/wsc/fabric/WSC-RB-B2003.png",
+      "assumed": true,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB004",
+      "spec": "CTB2004",
+      "roller": "WSC-RB-B2004",
+      "vertical": "WSC-VB-B2004",
+      "image": "assets/wsc/fabric/WSC-RB-B2004.png",
+      "assumed": true,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB005",
+      "spec": "CTB2005",
+      "roller": "WSC-RB-B2005",
+      "vertical": "WSC-VB-B2005",
+      "image": "assets/wsc/fabric/WSC-RB-B2005.png",
+      "assumed": true,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1001",
+      "spec": "CTF1001",
+      "roller": "WSC-RB-F1001",
+      "vertical": "WSC-VB-F1001",
+      "image": "assets/wsc/fabric/WSC-RB-F1001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1002",
+      "spec": "CTF1002",
+      "roller": "WSC-RB-F1002",
+      "vertical": "WSC-VB-F1002",
+      "image": "assets/wsc/fabric/WSC-RB-F1002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1003",
+      "spec": "CTF1003",
+      "roller": "WSC-RB-F1003",
+      "vertical": "WSC-VB-F1003",
+      "image": "assets/wsc/fabric/WSC-RB-F1003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1004",
+      "spec": "CTF1004",
+      "roller": "WSC-RB-F1004",
+      "vertical": "WSC-VB-F1004",
+      "image": "assets/wsc/fabric/WSC-RB-F1004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1005",
+      "spec": "CTF1005",
+      "roller": "WSC-RB-F1005",
+      "vertical": "WSC-VB-F1005",
+      "image": "assets/wsc/fabric/WSC-RB-F1005.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1006",
+      "spec": "CTF1006",
+      "roller": "WSC-RB-F1006",
+      "vertical": "WSC-VB-F1006",
+      "image": "assets/wsc/fabric/WSC-RB-F1006.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1007",
+      "spec": "CTF1007",
+      "roller": "WSC-RB-F1007",
+      "vertical": "WSC-VB-F1007",
+      "image": "assets/wsc/fabric/WSC-RB-F1007.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1008",
+      "spec": "CTF1008",
+      "roller": "WSC-RB-F1008",
+      "vertical": "WSC-VB-F1008",
+      "image": "assets/wsc/fabric/WSC-RB-F1008.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1009",
+      "spec": "CTF1009",
+      "roller": "WSC-RB-F1009",
+      "vertical": "WSC-VB-F1009",
+      "image": "assets/wsc/fabric/WSC-RB-F1009.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB1010",
+      "spec": "CTF1010",
+      "roller": "WSC-RB-F1010",
+      "vertical": "WSC-VB-F1010",
+      "image": "assets/wsc/fabric/WSC-RB-F1010.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2001",
+      "spec": "CTB2001",
+      "roller": "WSC-RB-B2001",
+      "vertical": "WSC-VB-B2001",
+      "image": "assets/wsc/fabric/WSC-RB-B2001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2002",
+      "spec": "CTB2002",
+      "roller": "WSC-RB-B2002",
+      "vertical": "WSC-VB-B2002",
+      "image": "assets/wsc/fabric/WSC-RB-B2002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2006",
+      "spec": "CTB2006",
+      "roller": "WSC-RB-B2006",
+      "vertical": "WSC-VB-B2006",
+      "image": "assets/wsc/fabric/WSC-RB-B2006.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2007",
+      "spec": "CTB2007",
+      "roller": "WSC-RB-B2007",
+      "vertical": "WSC-VB-B2007",
+      "image": "assets/wsc/fabric/WSC-RB-B2007.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2008",
+      "spec": "CTB2008",
+      "roller": "WSC-RB-B2008",
+      "vertical": "WSC-VB-B2008",
+      "image": "assets/wsc/fabric/WSC-RB-B2008.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2009",
+      "spec": "CTB2009",
+      "roller": "WSC-RB-B2009",
+      "vertical": "WSC-VB-B2009",
+      "image": "assets/wsc/fabric/WSC-RB-B2009.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2010",
+      "spec": "CTB2010",
+      "roller": "WSC-RB-B2010",
+      "vertical": "WSC-VB-B2010",
+      "image": "assets/wsc/fabric/WSC-RB-B2010.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2011",
+      "spec": "CTB2011",
+      "roller": "WSC-RB-B2011",
+      "vertical": "WSC-VB-B2011",
+      "image": "assets/wsc/fabric/WSC-RB-B2011.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2012",
+      "spec": "CTB2012",
+      "roller": "WSC-RB-B2012",
+      "vertical": "WSC-VB-B2012",
+      "image": "assets/wsc/fabric/WSC-RB-B2012.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPRB2013",
+      "spec": "CTB2013",
+      "roller": "WSC-RB-B2013",
+      "vertical": "WSC-VB-B2013",
+      "image": "assets/wsc/fabric/WSC-RB-B2013.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ001",
+      "spec": "CTZ001",
+      "roller": "WSC-RB-Z001",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z001.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ002",
+      "spec": "CTZ002",
+      "roller": "WSC-RB-Z002",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z002.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ003",
+      "spec": "CTZ003",
+      "roller": "WSC-RB-Z003",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z003.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ004",
+      "spec": "CTZ004",
+      "roller": "WSC-RB-Z004",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z004.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ005",
+      "spec": "CTZ005",
+      "roller": "WSC-RB-Z005",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z005.png",
+      "assumed": false,
+      "status": "paired"
+    },
+    {
+      "catalog": "WPZ006",
+      "spec": "CTZ006",
+      "roller": "WSC-RB-Z006",
+      "vertical": null,
+      "image": "assets/wsc/fabric/WSC-RB-Z006.png",
+      "assumed": false,
+      "status": "paired"
+    }
+  ],
+  "held": [
+    {
+      "catalog": "WPZ007",
+      "status": "not-on-spec"
+    },
+    {
+      "spec": "CTB2014",
+      "status": "no-image-on-catalog"
+    },
+    {
+      "spec": "CTB2015",
+      "status": "no-image-on-catalog"
+    },
+    {
+      "spec": "CTB2016",
+      "status": "no-image-on-catalog"
+    },
+    {
+      "spec": "CTT005",
+      "status": "no-image-on-catalog"
+    },
+    {
+      "spec": "CTT006",
+      "status": "no-image-on-catalog"
+    }
+  ]
+}

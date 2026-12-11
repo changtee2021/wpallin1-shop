@@ -34,9 +34,10 @@ function BottomNavLink({
     <Link
       to={to}
       search={item.search}
+      activeOptions={{ exact: item.exact ?? item.id === "custom" }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
+        "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
         active ? "text-accent" : "text-muted-foreground hover:text-foreground",
       )}
     >
@@ -75,7 +76,7 @@ function BottomNavAccountMenuButton({
       onClick={onOpen}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
+        "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
         active ? "text-accent" : "text-muted-foreground hover:text-foreground",
       )}
     >
@@ -137,7 +138,7 @@ export function AppBottomNav() {
                   key={item.id}
                   type="button"
                   onClick={() => setMoreOpen(true)}
-                  className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground"
+                  className="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground"
                 >
                   <Icon className="size-5" />
                   {item.label}

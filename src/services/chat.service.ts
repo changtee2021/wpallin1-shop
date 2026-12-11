@@ -57,6 +57,71 @@ export type ChatSessionDto = {
   aiAccess: ChatAiAccess;
 };
 
+export type ChatPinnedNotice = {
+  body: string;
+  at: string;
+};
+
+export type ChatStaffNote = {
+  id: string;
+  body: string;
+  at: string;
+  by: string | null;
+};
+
+export function readPinnedNotice(
+  context: Record<string, unknown>,
+): ChatPinnedNotice | null {
+  const raw = context.pinned;
+  if (!raw || typeof raw !== "object") return null;
+  const body = String((raw as { body?: unknown }).body ?? "").trim();
+  if (!body) return null;
+  const at = String((raw as { at?: unknown }).at ?? "");
+  return { body, at };
+}
+
+export function readStaffNotes(context: Record<string, unknown>): ChatStaffNote[] {
+  const raw = context.notes;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const body = String((item as { body?: unknown }).body ?? "").trim();
+    const id = String((item as { id?: unknown }).id ?? "");
+    if (!body || !id) return [];
+    return [
+      {
+        id,
+        body,
+        at: String((item as { at?: unknown }).at ?? ""),
+        by: (item as { by?: unknown }).by
+          ? String((item as { by?: unknown }).by)
+          : null,
+      },
+    ];
+  });
+}
+
+/** Customer payloads must not include staff-only notes. */
+export function hideStaffNotes(
+  conversation: ChatConversationDto,
+): ChatConversationDto {
+  if (!("notes" in conversation.context)) return conversation;
+  const context = { ...conversation.context };
+  delete context.notes;
+  return { ...conversation, context };
+}
+
+/** Visitor context updates cannot overwrite pin or staff notes. */
+export function visitorContextPatch(
+  context: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  if (!context) return {};
+  const next = { ...context };
+  delete next.notes;
+  delete next.pinned;
+  return next;
+}
+
 function mapConversation(row: Record<string, unknown>): ChatConversationDto {
   return {
     id: String(row.id),
@@ -288,6 +353,25 @@ export async function updateConversation(
     .eq("id", conversationId);
 
   if (error) throw new Error(error.message);
+}
+
+export async function mergeConversationContext(
+  supabase: SupabaseClient,
+  conversationId: string,
+  patch: Record<string, unknown>,
+): Promise<ChatConversationDto> {
+  const current = await getConversationById(supabase, conversationId);
+  if (!current) throw new Error("Conversation not found");
+  const context = { ...current.context, ...patch };
+  const { error } = await supabase
+    .from("chat_conversations")
+    .update({
+      context,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", conversationId);
+  if (error) throw new Error(error.message);
+  return { ...current, context };
 }
 
 export async function listAdminChatConversations(

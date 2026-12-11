@@ -5,8 +5,8 @@ import { RequireAuthGate } from "@/components/auth/require-auth-gate";
 import { AccountSidebar } from "@/components/layout/account-sidebar";
 import { AppBottomNav } from "@/components/layout/app-bottom-nav";
 import { storeSectionClasses } from "@/components/layout/store-page";
-import { StorefrontFooter } from "@/components/layout/storefront-footer";
-import { StorefrontHeader } from "@/components/layout/storefront-header";
+import { ShopFooter } from "@/components/shop/shop-footer";
+import { ShopHeader } from "@/components/shop/shop-header";
 import { PageLoading } from "@/components/loading";
 import { requireCommerce } from "@/lib/commerce-guard";
 import { COMMERCE_ENABLED } from "@/lib/features";
@@ -24,13 +24,13 @@ export const Route = createFileRoute("/account")({
 function AccountLoadingShell() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <StorefrontHeader />
+      <ShopHeader />
       <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
         <div className={storeSectionClasses()}>
           <PageLoading variant="dashboard" />
         </div>
       </div>
-      <StorefrontFooter />
+      <ShopFooter />
       <AppBottomNav />
     </div>
   );
@@ -40,7 +40,7 @@ function AccountLayout() {
   return (
     <RequireAuthGate loadingShell={<AccountLoadingShell />}>
       <div className="flex min-h-screen flex-col bg-background">
-        <StorefrontHeader />
+        <ShopHeader />
         <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
           <div
             className={storeSectionClasses(
@@ -58,7 +58,7 @@ function AccountLayout() {
             </div>
           </div>
         </div>
-        <StorefrontFooter />
+        <ShopFooter />
         <AppBottomNav />
       </div>
     </RequireAuthGate>

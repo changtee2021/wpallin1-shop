@@ -110,13 +110,13 @@ export async function sendEmail(
   to: string,
   subject: string,
   html: string,
-): Promise<void> {
-  if (!integrationsEnabled()) return;
+): Promise<boolean> {
+  if (!integrationsEnabled()) return false;
 
   const config = getEmailConfig();
   if (!config) {
     console.warn("[email] RESEND_API_KEY or EMAIL_FROM not configured");
-    return;
+    return false;
   }
 
   const resend = new Resend(config.apiKey);
@@ -130,6 +130,7 @@ export async function sendEmail(
   if (error) {
     throw new Error(error.message);
   }
+  return true;
 }
 
 export async function sendNotificationEmail(

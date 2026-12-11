@@ -23,6 +23,7 @@ import { Route as StoreIndexRouteImport } from './routes/_store.index'
 import { Route as StoreAboutRouteImport } from './routes/_store.about'
 import { Route as StoreCartRouteImport } from './routes/_store.cart'
 import { Route as StoreCatalogsRouteImport } from './routes/_store.catalogs'
+import { Route as StoreChatRouteImport } from './routes/_store.chat'
 import { Route as StoreCheckoutRouteImport } from './routes/_store.checkout'
 import { Route as StoreCompareRouteImport } from './routes/_store.compare'
 import { Route as StoreContactRouteImport } from './routes/_store.contact'
@@ -64,6 +65,7 @@ import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminTiersRouteImport } from './routes/admin.tiers'
 import { Route as AdminWalletRouteImport } from './routes/admin.wallet'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as DealerIndexRouteImport } from './routes/dealer.index'
 import { Route as DealerCatalogRouteImport } from './routes/dealer.catalog'
 import { Route as DealerQuotationsRouteImport } from './routes/dealer.quotations'
@@ -84,6 +86,7 @@ import { Route as StoreProjectsIndexRouteImport } from './routes/_store.projects
 import { Route as StoreProjectsSlugRouteImport } from './routes/_store.projects.$slug'
 import { Route as StoreShopIndexRouteImport } from './routes/_store.shop.index'
 import { Route as StoreShopSlugRouteImport } from './routes/_store.shop.$slug'
+import { Route as StoreShopCustomRouteImport } from './routes/_store.shop.custom'
 import { Route as AccountOrdersOrderIdRouteImport } from './routes/account.orders.$orderId'
 import { Route as AdminInspirationIndexRouteImport } from './routes/admin.inspiration.index'
 import { Route as AdminInspirationMaterialsRouteImport } from './routes/admin.inspiration.materials'
@@ -101,6 +104,7 @@ import { Route as ApiV1AdminTaxInvoiceRouteImport } from './routes/api/v1/admin-
 import { Route as ApiV1CatalogAssetRouteImport } from './routes/api/v1/catalog-asset'
 import { Route as ApiV1ChatAttachmentRouteImport } from './routes/api/v1/chat-attachment'
 import { Route as ApiV1CustomerDocumentRouteImport } from './routes/api/v1/customer-document'
+import { Route as ApiV1ErpOrderSyncRouteImport } from './routes/api/v1/erp-order-sync'
 import { Route as ApiV1HeroBannerRouteImport } from './routes/api/v1/hero-banner'
 import { Route as ApiV1InspirationImageRouteImport } from './routes/api/v1/inspiration-image'
 import { Route as ApiV1PaymentSlipRouteImport } from './routes/api/v1/payment-slip'
@@ -179,6 +183,11 @@ const StoreCartRoute = StoreCartRouteImport.update({
 const StoreCatalogsRoute = StoreCatalogsRouteImport.update({
   id: '/catalogs',
   path: '/catalogs',
+  getParentRoute: () => StoreRoute,
+} as any)
+const StoreChatRoute = StoreChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => StoreRoute,
 } as any)
 const StoreCheckoutRoute = StoreCheckoutRouteImport.update({
@@ -386,6 +395,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
+  id: '/auth/verify-email',
+  path: '/auth/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DealerIndexRoute = DealerIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -486,6 +500,11 @@ const StoreShopSlugRoute = StoreShopSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => StoreShopRoute,
 } as any)
+const StoreShopCustomRoute = StoreShopCustomRouteImport.update({
+  id: '/custom',
+  path: '/custom',
+  getParentRoute: () => StoreShopRoute,
+} as any)
 const AccountOrdersOrderIdRoute = AccountOrdersOrderIdRouteImport.update({
   id: '/$orderId',
   path: '/$orderId',
@@ -573,6 +592,11 @@ const ApiV1CustomerDocumentRoute = ApiV1CustomerDocumentRouteImport.update({
   path: '/api/v1/customer-document',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ErpOrderSyncRoute = ApiV1ErpOrderSyncRouteImport.update({
+  id: '/api/v1/erp-order-sync',
+  path: '/api/v1/erp-order-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1HeroBannerRoute = ApiV1HeroBannerRouteImport.update({
   id: '/api/v1/hero-banner',
   path: '/api/v1/hero-banner',
@@ -640,6 +664,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof StoreAboutRoute
   '/cart': typeof StoreCartRouteWithChildren
   '/catalogs': typeof StoreCatalogsRouteWithChildren
+  '/chat': typeof StoreChatRoute
   '/checkout': typeof StoreCheckoutRoute
   '/compare': typeof StoreCompareRoute
   '/contact': typeof StoreContactRoute
@@ -679,6 +704,7 @@ export interface FileRoutesByFullPath {
   '/admin/tiers': typeof AdminTiersRoute
   '/admin/wallet': typeof AdminWalletRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
@@ -695,6 +721,7 @@ export interface FileRoutesByFullPath {
   '/products/$slug': typeof StoreProductsSlugRoute
   '/projects/$slug': typeof StoreProjectsSlugRoute
   '/shop/$slug': typeof StoreShopSlugRoute
+  '/shop/custom': typeof StoreShopCustomRoute
   '/account/orders/$orderId': typeof AccountOrdersOrderIdRoute
   '/admin/inspiration/materials': typeof AdminInspirationMaterialsRouteWithChildren
   '/admin/members/$userId': typeof AdminMembersUserIdRoute
@@ -709,6 +736,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/catalog-asset': typeof ApiV1CatalogAssetRoute
   '/api/v1/chat-attachment': typeof ApiV1ChatAttachmentRoute
   '/api/v1/customer-document': typeof ApiV1CustomerDocumentRoute
+  '/api/v1/erp-order-sync': typeof ApiV1ErpOrderSyncRoute
   '/api/v1/hero-banner': typeof ApiV1HeroBannerRoute
   '/api/v1/inspiration-image': typeof ApiV1InspirationImageRoute
   '/api/v1/payment-slip': typeof ApiV1PaymentSlipRoute
@@ -737,6 +765,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/about': typeof StoreAboutRoute
+  '/chat': typeof StoreChatRoute
   '/checkout': typeof StoreCheckoutRoute
   '/compare': typeof StoreCompareRoute
   '/contact': typeof StoreContactRoute
@@ -771,6 +800,7 @@ export interface FileRoutesByTo {
   '/admin/tiers': typeof AdminTiersRoute
   '/admin/wallet': typeof AdminWalletRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
@@ -788,6 +818,7 @@ export interface FileRoutesByTo {
   '/products/$slug': typeof StoreProductsSlugRoute
   '/projects/$slug': typeof StoreProjectsSlugRoute
   '/shop/$slug': typeof StoreShopSlugRoute
+  '/shop/custom': typeof StoreShopCustomRoute
   '/account/orders/$orderId': typeof AccountOrdersOrderIdRoute
   '/admin/inspiration/materials': typeof AdminInspirationMaterialsRouteWithChildren
   '/admin/members/$userId': typeof AdminMembersUserIdRoute
@@ -802,6 +833,7 @@ export interface FileRoutesByTo {
   '/api/v1/catalog-asset': typeof ApiV1CatalogAssetRoute
   '/api/v1/chat-attachment': typeof ApiV1ChatAttachmentRoute
   '/api/v1/customer-document': typeof ApiV1CustomerDocumentRoute
+  '/api/v1/erp-order-sync': typeof ApiV1ErpOrderSyncRoute
   '/api/v1/hero-banner': typeof ApiV1HeroBannerRoute
   '/api/v1/inspiration-image': typeof ApiV1InspirationImageRoute
   '/api/v1/payment-slip': typeof ApiV1PaymentSlipRoute
@@ -837,6 +869,7 @@ export interface FileRoutesById {
   '/_store/about': typeof StoreAboutRoute
   '/_store/cart': typeof StoreCartRouteWithChildren
   '/_store/catalogs': typeof StoreCatalogsRouteWithChildren
+  '/_store/chat': typeof StoreChatRoute
   '/_store/checkout': typeof StoreCheckoutRoute
   '/_store/compare': typeof StoreCompareRoute
   '/_store/contact': typeof StoreContactRoute
@@ -876,6 +909,7 @@ export interface FileRoutesById {
   '/admin/tiers': typeof AdminTiersRoute
   '/admin/wallet': typeof AdminWalletRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/dealer/catalog': typeof DealerCatalogRoute
   '/dealer/quotations': typeof DealerQuotationsRoute
   '/dealer/wallet': typeof DealerWalletRoute
@@ -893,6 +927,7 @@ export interface FileRoutesById {
   '/_store/products/$slug': typeof StoreProductsSlugRoute
   '/_store/projects/$slug': typeof StoreProjectsSlugRoute
   '/_store/shop/$slug': typeof StoreShopSlugRoute
+  '/_store/shop/custom': typeof StoreShopCustomRoute
   '/account/orders/$orderId': typeof AccountOrdersOrderIdRoute
   '/admin/inspiration/materials': typeof AdminInspirationMaterialsRouteWithChildren
   '/admin/members/$userId': typeof AdminMembersUserIdRoute
@@ -907,6 +942,7 @@ export interface FileRoutesById {
   '/api/v1/catalog-asset': typeof ApiV1CatalogAssetRoute
   '/api/v1/chat-attachment': typeof ApiV1ChatAttachmentRoute
   '/api/v1/customer-document': typeof ApiV1CustomerDocumentRoute
+  '/api/v1/erp-order-sync': typeof ApiV1ErpOrderSyncRoute
   '/api/v1/hero-banner': typeof ApiV1HeroBannerRoute
   '/api/v1/inspiration-image': typeof ApiV1InspirationImageRoute
   '/api/v1/payment-slip': typeof ApiV1PaymentSlipRoute
@@ -943,6 +979,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/cart'
     | '/catalogs'
+    | '/chat'
     | '/checkout'
     | '/compare'
     | '/contact'
@@ -982,6 +1019,7 @@ export interface FileRouteTypes {
     | '/admin/tiers'
     | '/admin/wallet'
     | '/auth/callback'
+    | '/auth/verify-email'
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
@@ -998,6 +1036,7 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/projects/$slug'
     | '/shop/$slug'
+    | '/shop/custom'
     | '/account/orders/$orderId'
     | '/admin/inspiration/materials'
     | '/admin/members/$userId'
@@ -1012,6 +1051,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog-asset'
     | '/api/v1/chat-attachment'
     | '/api/v1/customer-document'
+    | '/api/v1/erp-order-sync'
     | '/api/v1/hero-banner'
     | '/api/v1/inspiration-image'
     | '/api/v1/payment-slip'
@@ -1040,6 +1080,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/sitemap.xml'
     | '/about'
+    | '/chat'
     | '/checkout'
     | '/compare'
     | '/contact'
@@ -1074,6 +1115,7 @@ export interface FileRouteTypes {
     | '/admin/tiers'
     | '/admin/wallet'
     | '/auth/callback'
+    | '/auth/verify-email'
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
@@ -1091,6 +1133,7 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/projects/$slug'
     | '/shop/$slug'
+    | '/shop/custom'
     | '/account/orders/$orderId'
     | '/admin/inspiration/materials'
     | '/admin/members/$userId'
@@ -1105,6 +1148,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog-asset'
     | '/api/v1/chat-attachment'
     | '/api/v1/customer-document'
+    | '/api/v1/erp-order-sync'
     | '/api/v1/hero-banner'
     | '/api/v1/inspiration-image'
     | '/api/v1/payment-slip'
@@ -1139,6 +1183,7 @@ export interface FileRouteTypes {
     | '/_store/about'
     | '/_store/cart'
     | '/_store/catalogs'
+    | '/_store/chat'
     | '/_store/checkout'
     | '/_store/compare'
     | '/_store/contact'
@@ -1178,6 +1223,7 @@ export interface FileRouteTypes {
     | '/admin/tiers'
     | '/admin/wallet'
     | '/auth/callback'
+    | '/auth/verify-email'
     | '/dealer/catalog'
     | '/dealer/quotations'
     | '/dealer/wallet'
@@ -1195,6 +1241,7 @@ export interface FileRouteTypes {
     | '/_store/products/$slug'
     | '/_store/projects/$slug'
     | '/_store/shop/$slug'
+    | '/_store/shop/custom'
     | '/account/orders/$orderId'
     | '/admin/inspiration/materials'
     | '/admin/members/$userId'
@@ -1209,6 +1256,7 @@ export interface FileRouteTypes {
     | '/api/v1/catalog-asset'
     | '/api/v1/chat-attachment'
     | '/api/v1/customer-document'
+    | '/api/v1/erp-order-sync'
     | '/api/v1/hero-banner'
     | '/api/v1/inspiration-image'
     | '/api/v1/payment-slip'
@@ -1242,6 +1290,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute
   LiffPartnersRoute: typeof LiffPartnersRoute
   OTokenRoute: typeof OTokenRoute
   QuoteTokenRoute: typeof QuoteTokenRoute
@@ -1252,6 +1301,7 @@ export interface RootRouteChildren {
   ApiV1CatalogAssetRoute: typeof ApiV1CatalogAssetRoute
   ApiV1ChatAttachmentRoute: typeof ApiV1ChatAttachmentRoute
   ApiV1CustomerDocumentRoute: typeof ApiV1CustomerDocumentRoute
+  ApiV1ErpOrderSyncRoute: typeof ApiV1ErpOrderSyncRoute
   ApiV1HeroBannerRoute: typeof ApiV1HeroBannerRoute
   ApiV1InspirationImageRoute: typeof ApiV1InspirationImageRoute
   ApiV1PaymentSlipRoute: typeof ApiV1PaymentSlipRoute
@@ -1359,6 +1409,13 @@ declare module '@tanstack/react-router' {
       path: '/catalogs'
       fullPath: '/catalogs'
       preLoaderRoute: typeof StoreCatalogsRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/_store/chat': {
+      id: '/_store/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof StoreChatRouteImport
       parentRoute: typeof StoreRoute
     }
     '/_store/checkout': {
@@ -1648,6 +1705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/verify-email': {
+      id: '/auth/verify-email'
+      path: '/auth/verify-email'
+      fullPath: '/auth/verify-email'
+      preLoaderRoute: typeof AuthVerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dealer/': {
       id: '/dealer/'
       path: '/'
@@ -1788,6 +1852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreShopSlugRouteImport
       parentRoute: typeof StoreShopRoute
     }
+    '/_store/shop/custom': {
+      id: '/_store/shop/custom'
+      path: '/custom'
+      fullPath: '/shop/custom'
+      preLoaderRoute: typeof StoreShopCustomRouteImport
+      parentRoute: typeof StoreShopRoute
+    }
     '/account/orders/$orderId': {
       id: '/account/orders/$orderId'
       path: '/$orderId'
@@ -1905,6 +1976,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/customer-document'
       fullPath: '/api/v1/customer-document'
       preLoaderRoute: typeof ApiV1CustomerDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/erp-order-sync': {
+      id: '/api/v1/erp-order-sync'
+      path: '/api/v1/erp-order-sync'
+      fullPath: '/api/v1/erp-order-sync'
+      preLoaderRoute: typeof ApiV1ErpOrderSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/hero-banner': {
@@ -2025,11 +2103,13 @@ const StoreInspirationRouteWithChildren =
 
 interface StoreShopRouteChildren {
   StoreShopSlugRoute: typeof StoreShopSlugRoute
+  StoreShopCustomRoute: typeof StoreShopCustomRoute
   StoreShopIndexRoute: typeof StoreShopIndexRoute
 }
 
 const StoreShopRouteChildren: StoreShopRouteChildren = {
   StoreShopSlugRoute: StoreShopSlugRoute,
+  StoreShopCustomRoute: StoreShopCustomRoute,
   StoreShopIndexRoute: StoreShopIndexRoute,
 }
 
@@ -2041,6 +2121,7 @@ interface StoreRouteChildren {
   StoreAboutRoute: typeof StoreAboutRoute
   StoreCartRoute: typeof StoreCartRouteWithChildren
   StoreCatalogsRoute: typeof StoreCatalogsRouteWithChildren
+  StoreChatRoute: typeof StoreChatRoute
   StoreCheckoutRoute: typeof StoreCheckoutRoute
   StoreCompareRoute: typeof StoreCompareRoute
   StoreContactRoute: typeof StoreContactRoute
@@ -2066,6 +2147,7 @@ const StoreRouteChildren: StoreRouteChildren = {
   StoreAboutRoute: StoreAboutRoute,
   StoreCartRoute: StoreCartRouteWithChildren,
   StoreCatalogsRoute: StoreCatalogsRouteWithChildren,
+  StoreChatRoute: StoreChatRoute,
   StoreCheckoutRoute: StoreCheckoutRoute,
   StoreCompareRoute: StoreCompareRoute,
   StoreContactRoute: StoreContactRoute,
@@ -2284,6 +2366,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  AuthVerifyEmailRoute: AuthVerifyEmailRoute,
   LiffPartnersRoute: LiffPartnersRoute,
   OTokenRoute: OTokenRoute,
   QuoteTokenRoute: QuoteTokenRoute,
@@ -2294,6 +2377,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1CatalogAssetRoute: ApiV1CatalogAssetRoute,
   ApiV1ChatAttachmentRoute: ApiV1ChatAttachmentRoute,
   ApiV1CustomerDocumentRoute: ApiV1CustomerDocumentRoute,
+  ApiV1ErpOrderSyncRoute: ApiV1ErpOrderSyncRoute,
   ApiV1HeroBannerRoute: ApiV1HeroBannerRoute,
   ApiV1InspirationImageRoute: ApiV1InspirationImageRoute,
   ApiV1PaymentSlipRoute: ApiV1PaymentSlipRoute,

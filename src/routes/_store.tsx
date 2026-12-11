@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 
 import { CompareBar } from "@/components/storefront/compare-bar";
 import { AppBottomNav } from "@/components/layout/app-bottom-nav";
@@ -8,28 +8,52 @@ import { ShopFooter } from "@/components/shop/shop-footer";
 import { ShopHeader } from "@/components/shop/shop-header";
 import { CompareProvider } from "@/hooks/use-compare";
 import { COMMERCE_ENABLED, DEALER_ONLY_PURCHASE } from "@/lib/features";
+import { isOrderingSite } from "@/lib/shop-site";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_store")({
   component: StoreLayout,
 });
 
-/** The shop header carries cart and account, so the mobile bottom nav is only for the open storefront. */
-const SHOW_BOTTOM_NAV = COMMERCE_ENABLED && !DEALER_ONLY_PURCHASE;
-
 function StoreLayout() {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const shopSite = isOrderingSite(pathname);
+  const isDealerRegister = pathname === "/dealer/register";
+  const shopChrome = shopSite || DEALER_ONLY_PURCHASE;
+  const isFullChat = pathname === "/chat" || pathname.startsWith("/chat/");
+  const showShopNav =
+    COMMERCE_ENABLED && shopSite && !DEALER_ONLY_PURCHASE && !isDealerRegister;
+
   return (
     <CompareProvider>
-      <div className="flex min-h-screen flex-col bg-background">
-        {DEALER_ONLY_PURCHASE ? <ShopHeader /> : <StorefrontHeader />}
+      <div
+        className={cn(
+          "flex min-h-screen flex-col bg-background",
+          isFullChat && "h-dvh overflow-hidden",
+          showShopNav &&
+            "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0",
+        )}
+      >
+        <div className={cn(isDealerRegister && "hidden lg:block")}>
+          {shopChrome ? <ShopHeader /> : <StorefrontHeader />}
+        </div>
         <main
           id="main-content"
-          className={cn("flex-1", SHOW_BOTTOM_NAV && "pb-20 lg:pb-0")}
+          className={cn(
+            "flex-1",
+            isFullChat && "flex min-h-0 flex-col overflow-hidden",
+          )}
         >
           <Outlet />
         </main>
-        {DEALER_ONLY_PURCHASE ? <ShopFooter /> : <StorefrontFooter />}
-        {SHOW_BOTTOM_NAV ? (
+        {isFullChat ? null : (
+        <div className={cn(isDealerRegister && "hidden lg:block")}>
+          {shopChrome ? <ShopFooter /> : <StorefrontFooter />}
+        </div>
+        )}
+        {showShopNav ? (
           <>
             <CompareBar />
             <AppBottomNav />

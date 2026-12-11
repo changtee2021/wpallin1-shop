@@ -146,7 +146,7 @@ export function AccountMenuButton({
         <DropdownMenuItem asChild>
           <Link
             to="/account"
-            search={{ tab: "settings", section: "personal" }}
+            search={{ tab: "dashboard" }}
             className="cursor-pointer"
           >
             <User />

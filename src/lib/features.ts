@@ -3,8 +3,8 @@
  * on both client and server.
  *
  * - `brand`       — wpallin1.com showcase: no prices, login, cart or checkout.
- * - `dealer_shop` — shop subdomain: anyone can browse prices; only approved
- *                   dealers (or admins) can add to cart and check out.
+ * - `dealer_shop` — shop subdomain: anyone can browse. Signed-in customers
+ *                   check out at retail. Approved dealers see dealer price.
  * - `full`        — the original open storefront.
  *
  * Builds that predate `VITE_SITE_MODE` fall back to `VITE_COMMERCE_ENABLED`.
@@ -22,7 +22,7 @@ export const SITE_MODE: SiteMode = resolveSiteMode();
 /** Prices, login, cart, checkout, account and dealer portal are reachable. */
 export const COMMERCE_ENABLED = SITE_MODE !== "brand";
 
-/** Cart and checkout are limited to approved dealers. */
+/** Shop chrome that stays on the dealer-shop host. Checkout itself is open to signed-in customers. */
 export const DEALER_ONLY_PURCHASE = SITE_MODE === "dealer_shop";
 
 const DEFAULT_SHOP_URL = "https://shop.wpallin1.com";

@@ -76,7 +76,10 @@ export const Route = createRootRouteWithContext<{
     return {
       meta: [
         { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        {
+          name: "viewport",
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
+        },
         {
           title: translate(locale, "site.meta.title"),
         },
@@ -85,6 +88,9 @@ export const Route = createRootRouteWithContext<{
           content: translate(locale, "site.meta.description"),
         },
         { name: "theme-color", content: "#188F8B" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "WP ALL" },
         {
@@ -95,6 +101,10 @@ export const Route = createRootRouteWithContext<{
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:image", content: getDefaultOgImageUrl() },
         { name: "apple-mobile-web-app-title", content: "WP ALL" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+        { name: "theme-color", content: "#188F8B" },
       ],
       links: [
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -120,18 +130,6 @@ export const Route = createRootRouteWithContext<{
         { rel: "stylesheet", href: "https://use.typekit.net/kts4wjg.css" },
         { rel: "stylesheet", href: appCss },
         { rel: "icon", href: "/favicon.ico", sizes: "any" },
-        {
-          rel: "icon",
-          href: "/favicon-48.png",
-          type: "image/png",
-          sizes: "48x48",
-        },
-        {
-          rel: "icon",
-          href: "/favicon-96.png",
-          type: "image/png",
-          sizes: "96x96",
-        },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
         { rel: "manifest", href: "/site.webmanifest" },
       ],

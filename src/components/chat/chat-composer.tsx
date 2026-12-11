@@ -14,10 +14,11 @@ import { CHAT_FILE_ACCEPT } from "@/lib/chat.types";
 import type { ChatAttachment } from "@/lib/chat.types";
 
 const QUICK_REPLIES_TH = [
+  "ติดตามออเดอร์",
   "วิธีจัดส่ง",
   "ชำระเงินยังไง",
+  "ใบกำกับภาษี",
   "สมัครตัวแทน",
-  "หาม่านห้องนอน",
   "คุยเจ้าหน้าที่",
 ];
 
@@ -34,9 +35,17 @@ export type ChatComposerSendPayload = {
   attachments?: ChatAttachment[];
 };
 
+export type ChatReplyTarget = {
+  id: string;
+  body: string;
+  senderType: string;
+};
+
 type Props = {
   disabled?: boolean;
   showQuickReplies?: boolean;
+  replyingTo?: ChatReplyTarget | null;
+  onCancelReply?: () => void;
   onSend: (payload: ChatComposerSendPayload) => void | Promise<void>;
   onHandoff?: () => void;
   onPickFile?: (file: File) => Promise<ChatAttachment>;
@@ -45,6 +54,8 @@ type Props = {
 export function ChatComposer({
   disabled,
   showQuickReplies = true,
+  replyingTo,
+  onCancelReply,
   onSend,
   onHandoff,
   onPickFile,
@@ -99,6 +110,24 @@ export function ChatComposer({
 
   return (
     <div className="border-t bg-background p-3">
+      {replyingTo ? (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-2.5 py-1.5 text-xs">
+          <div className="min-w-0">
+            <p className="font-medium text-primary">
+              ตอบกลับ {replyingTo.senderType === "visitor" ? "ข้อความของคุณ" : "ทีมงาน WP ALL"}
+            </p>
+            <p className="truncate text-muted-foreground">{replyingTo.body}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="ยกเลิกการตอบกลับ"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
       {showQuickReplies ? (
         <div className="mb-2 flex flex-wrap gap-1">
           {quickReplies.map((label) => (

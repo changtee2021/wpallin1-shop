@@ -49,6 +49,18 @@ export type ProductionStepDto = {
   sortOrder: number;
 };
 
+export type FulfillmentMethod = "pickup" | "own_fleet" | "carrier";
+
+export type OrderRequestDto = {
+  id: string;
+  requestType: "cancel" | "return";
+  customerChannel: "retail" | "wholesale";
+  status: "pending" | "approved" | "rejected" | "completed";
+  reason: string;
+  staffNote: string | null;
+  createdAt: string;
+};
+
 export type OrderDetailDto = OrderSummaryDto & {
   subtotal: number;
   shippingFee: number;
@@ -56,11 +68,17 @@ export type OrderDetailDto = OrderSummaryDto & {
   customerName: string | null;
   customerPhone: string | null;
   shippingAddress: Record<string, unknown> | null;
+  fulfillment: FulfillmentMethod | null;
+  carrierName: string | null;
+  trackingNumber: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
   items: OrderItemDto[];
   bankAccounts: BankAccountDto[];
   paymentId: string | null;
   statusHistory: OrderStatusHistoryDto[];
   productionSteps: ProductionStepDto[];
+  requests: OrderRequestDto[];
 };
 
 export type AdminOrderSummaryDto = OrderSummaryDto & {
@@ -101,6 +119,7 @@ export type CheckoutInput = {
   postalCode?: string;
   note?: string;
   paymentMethod?: "bank_transfer" | "wallet" | "credit";
+  fulfillment?: "pickup" | "deliver";
   affiliateCode?: string;
   itemIds?: string[];
 };

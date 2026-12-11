@@ -1,6 +1,7 @@
 import {
   Bell,
   CircleHelp,
+  FileText,
   Heart,
   LayoutDashboard,
   Package,
@@ -12,7 +13,11 @@ import {
 import { useEffect, useState } from "react";
 
 import { AccountHelpDialog } from "@/components/account/account-help-dialog";
-import { SidebarNav } from "@/components/layout/sidebar-nav";
+import {
+  SidebarNav,
+  type SidebarNavGroup,
+  type SidebarNavItem,
+} from "@/components/layout/sidebar-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +45,8 @@ export function AccountProfileSummary({
 }: AccountProfileSummaryProps) {
   const { t } = useT();
   const { user, session, isAdmin, isDealer } = useAuth();
+  // Wallet and dealer tier are only meaningful for partner accounts.
+  const isPartnerAccount = isDealer || isAdmin;
   const [profile, setProfile] = useState<AccountProfileDto | null>(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletPending, setWalletPending] = useState(0);
@@ -59,13 +66,13 @@ export function AccountProfileSummary({
       try {
         const [profileData, wallet, tier] = await Promise.all([
           fetchAccountProfile(authOpts),
-          fetchWalletSummary(authOpts),
-          fetchTierProgress(authOpts),
+          isPartnerAccount ? fetchWalletSummary(authOpts) : null,
+          isPartnerAccount ? fetchTierProgress(authOpts) : null,
         ]);
         if (cancelled) return;
         setProfile(profileData);
-        setWalletBalance(wallet.availableBalance);
-        setWalletPending(wallet.pendingBalance);
+        setWalletBalance(wallet?.availableBalance ?? 0);
+        setWalletPending(wallet?.pendingBalance ?? 0);
         setTierProgress(tier);
       } catch {
         if (!cancelled) {
@@ -82,7 +89,7 @@ export function AccountProfileSummary({
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, isPartnerAccount]);
 
   const displayName =
     profile?.fullName ?? user?.user_metadata?.full_name ?? "สมาชิก";
@@ -103,77 +110,92 @@ export function AccountProfileSummary({
         ? 100
         : 0;
 
-  const accountItems = [
-    {
-      to: "/account",
-      search: { tab: "dashboard" },
-      label: t("account.dashboard"),
-      icon: LayoutDashboard,
-      key: "dashboard",
-    },
-    {
-      to: "/account/orders",
-      label: t("account.orders"),
-      icon: Package,
-      key: "orders",
-    },
-    {
-      to: "/account/tax-invoices",
-      label: t("account.taxInvoice"),
-      icon: Receipt,
-      key: "tax-invoices",
-    },
-    {
-      to: "/account/wishlist",
-      label: "รายการโปรด",
-      icon: Heart,
-      key: "wishlist",
-    },
-    {
-      to: "/account/notifications",
-      label: "แจ้งเตือน",
-      icon: Bell,
-      key: "notifications",
-    },
-    ...(isDealer
-      ? [
-          {
-            to: "/dealer",
-            label: t("nav.dealer"),
-            icon: Store,
-            key: "dealer",
-          },
-        ]
-      : [
-          {
-            to: "/dealer/register",
-            label: "สมัครตัวแทน",
-            icon: Store,
-            key: "dealer-register",
-          },
-        ]),
+  // Grouped so each menu entry lives in one place (no duplicate links in the sidebar).
+  const partnerItems: SidebarNavItem[] = [
+    isDealer
+      ? { to: "/dealer", label: t("nav.dealer"), icon: Store, key: "dealer" }
+      : {
+          to: "/dealer/register",
+          label: "สมัครตัวแทน",
+          icon: Store,
+          key: "dealer-register",
+        },
     ...(isAdmin
-      ? [
-          {
-            to: "/admin",
-            label: t("nav.admin"),
-            icon: Shield,
-            key: "admin",
-          },
-        ]
+      ? [{ to: "/admin", label: t("nav.admin"), icon: Shield, key: "admin" }]
       : []),
+  ];
+
+  const accountGroups: SidebarNavGroup[] = [
     {
-      label: t("account.help"),
-      icon: CircleHelp,
-      key: "help",
-      onClick: () => setHelpOpen(true),
+      label: "",
+      items: [
+        {
+          to: "/account",
+          search: { tab: "dashboard" },
+          label: t("account.dashboard"),
+          icon: LayoutDashboard,
+          key: "dashboard",
+        },
+      ],
     },
     {
-      to: "/account",
-      search: { tab: "settings", section: "personal" },
-      label: t("account.settings"),
-      icon: Settings,
-      key: "settings",
+      label: "การซื้อ",
+      items: [
+        {
+          to: "/account/orders",
+          label: t("account.orders"),
+          icon: Package,
+          key: "orders",
+        },
+        {
+          to: "/account/tax-invoices",
+          label: t("account.taxInvoice"),
+          icon: Receipt,
+          key: "tax-invoices",
+        },
+        {
+          to: "/account/quotations",
+          label: "ใบเสนอราคา",
+          icon: FileText,
+          key: "quotations",
+        },
+      ],
+    },
+    {
+      label: "ของฉัน",
+      items: [
+        {
+          to: "/account/wishlist",
+          label: "รายการโปรด",
+          icon: Heart,
+          key: "wishlist",
+        },
+        {
+          to: "/account/notifications",
+          label: "แจ้งเตือน",
+          icon: Bell,
+          key: "notifications",
+        },
+      ],
+    },
+    { label: "พาร์ทเนอร์", items: partnerItems },
+    {
+      label: "บัญชี",
+      items: [
+        {
+          label: t("account.help"),
+          icon: CircleHelp,
+          key: "help",
+          onClick: () => setHelpOpen(true),
+        },
+        {
+          to: "/account",
+          search: { tab: "settings", section: "personal" },
+          label: t("account.settings"),
+          icon: Settings,
+          key: "settings",
+        },
+      ],
     },
   ];
 
@@ -205,7 +227,7 @@ export function AccountProfileSummary({
             </div>
           )}
 
-          {!loading && tierProgress && (
+          {isPartnerAccount && !loading && tierProgress && (
             <div className="w-full rounded-xl border bg-muted/30 px-3 py-2.5 text-left">
               <p className="text-xs font-medium text-muted-foreground">
                 ระดับสมาชิก
@@ -234,26 +256,30 @@ export function AccountProfileSummary({
             </div>
           )}
 
-          <div className="w-full rounded-xl bg-muted/40 px-3 py-2.5 text-left">
-            <p className="text-xs text-muted-foreground">
-              {t("account.wallet")} · ยอดใช้ได้
-            </p>
-            {loading ? (
-              <Skeleton className="mt-0.5 h-7 w-28" />
-            ) : (
-              <p className="text-lg font-bold text-accent">
-                {formatPrice(walletBalance)}
-              </p>
-            )}
-            {!loading && walletPending > 0 && (
+          {isPartnerAccount ? (
+            <div className="w-full rounded-xl bg-muted/40 px-3 py-2.5 text-left">
               <p className="text-xs text-muted-foreground">
-                รอดำเนินการ {formatPrice(walletPending)}
+                {t("account.wallet")} · ยอดใช้ได้
               </p>
-            )}
-          </div>
+              {loading ? (
+                <Skeleton className="mt-0.5 h-7 w-28" />
+              ) : (
+                <p className="text-lg font-bold text-accent">
+                  {formatPrice(walletBalance)}
+                </p>
+              )}
+              {!loading && walletPending > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  รอดำเนินการ {formatPrice(walletPending)}
+                </p>
+              )}
+            </div>
+          ) : null}
         </CardContent>
       </Card>
-      {showNav ? <SidebarNav title={displayName} items={accountItems} /> : null}
+      {showNav ? (
+        <SidebarNav title={displayName} groups={accountGroups} />
+      ) : null}
       <AccountHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );

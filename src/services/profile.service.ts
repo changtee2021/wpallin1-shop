@@ -167,17 +167,36 @@ export async function submitBankAccountRequest(
   if (error) throw new Error(error.message);
 }
 
+/** Thai tax IDs (individual national ID or juristic tax ID) are exactly 13 digits. */
+export function normalizeThaiTaxId(value: string | null | undefined): string {
+  return (value ?? "").replace(/\D/g, "");
+}
+
 export async function updateAccountProfile(
   supabase: SupabaseClient,
   userId: string,
   input: UpdateAccountProfileInput,
 ): Promise<void> {
   const customerType = input.customerType ?? "individual";
+  const roles = await listUserRoles(supabase, userId);
+  // Dealer (ตัวแทนจำหน่าย) applications require company documents, so dealers are always juristic.
+  if (roles.includes("dealer") && customerType !== "juristic") {
+    throw new Error("ตัวแทนจำหน่ายต้องเป็นนิติบุคคล");
+  }
+
+  const nationalId = normalizeThaiTaxId(input.nationalId);
+  const companyTaxId = normalizeThaiTaxId(input.companyTaxId);
+  if (customerType === "individual" && nationalId && nationalId.length !== 13) {
+    throw new Error("เลขบัตรประชาชนต้องมี 13 หลัก หรือเว้นว่างไว้");
+  }
+  if (customerType === "juristic" && companyTaxId && companyTaxId.length !== 13) {
+    throw new Error("เลขประจำตัวผู้เสียภาษีนิติบุคคลต้องมี 13 หลัก");
+  }
+
+  // Individuals only need a name; juristic accounts need a valid 13-digit tax ID.
   const profileCompleted =
     input.fullName.trim().length > 0 &&
-    (customerType === "individual"
-      ? Boolean(input.nationalId?.trim())
-      : Boolean(input.companyTaxId?.trim()));
+    (customerType === "individual" || companyTaxId.length === 13);
 
   const { error } = await supabase.from("profiles").upsert(
     {
@@ -186,10 +205,9 @@ export async function updateAccountProfile(
       phone: input.phone?.trim() || null,
       locale: input.locale ?? "th",
       customer_type: customerType,
-      national_id:
-        customerType === "individual" ? input.nationalId?.trim() || null : null,
+      national_id: customerType === "individual" ? nationalId || null : null,
       company_tax_id:
-        customerType === "juristic" ? input.companyTaxId?.trim() || null : null,
+        customerType === "juristic" ? companyTaxId || null : null,
       company_branch:
         customerType === "juristic"
           ? input.companyBranch?.trim() || null
@@ -259,12 +277,31 @@ export type SaveAddressInput = {
   isDefault?: boolean;
 };
 
+export const MAX_SAVED_ADDRESSES = 5;
+
 export async function saveAddress(
   supabase: SupabaseClient,
   userId: string,
   input: SaveAddressInput,
 ): Promise<AddressDto> {
-  if (input.isDefault) {
+  let existingCount = 0;
+  if (!input.id) {
+    const { count, error: countErr } = await supabase
+      .from("addresses")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    if (countErr) throw new Error(countErr.message);
+    existingCount = count ?? 0;
+    if (existingCount >= MAX_SAVED_ADDRESSES) {
+      throw new Error(
+        `บันทึกที่อยู่จัดส่งได้สูงสุด ${MAX_SAVED_ADDRESSES} ที่ กรุณาลบหรือแก้ไขที่อยู่เดิม`,
+      );
+    }
+  }
+
+  const shouldBeDefault = input.isDefault || (!input.id && existingCount === 0);
+
+  if (shouldBeDefault) {
     await supabase
       .from("addresses")
       .update({ is_default: false })
@@ -282,7 +319,7 @@ export async function saveAddress(
     province: input.province?.trim() || null,
     postal_code: input.postalCode?.trim() || null,
     country: input.country?.trim() || "TH",
-    is_default: input.isDefault ?? false,
+    is_default: shouldBeDefault,
     updated_at: new Date().toISOString(),
   };
 
@@ -354,7 +391,8 @@ export async function listTaxInvoiceProfiles(
 export type SaveTaxInvoiceInput = {
   id?: string;
   companyName: string;
-  taxId: string;
+  /** Optional for individuals; when given it must be 13 digits. */
+  taxId?: string;
   branchCode?: string;
   address: string;
   email?: string;
@@ -367,6 +405,11 @@ export async function saveTaxInvoiceProfile(
   userId: string,
   input: SaveTaxInvoiceInput,
 ): Promise<TaxInvoiceProfileDto> {
+  const taxId = normalizeThaiTaxId(input.taxId);
+  if (taxId && taxId.length !== 13) {
+    throw new Error("เลขประจำตัวผู้เสียภาษีต้องมี 13 หลัก หรือเว้นว่างไว้");
+  }
+
   if (input.isDefault) {
     await supabase
       .from("tax_invoice_profiles")
@@ -377,7 +420,8 @@ export async function saveTaxInvoiceProfile(
   const payload = {
     user_id: userId,
     company_name: input.companyName.trim(),
-    tax_id: input.taxId.trim(),
+    // Empty string (not null) keeps the row valid if the column is NOT NULL.
+    tax_id: taxId,
     branch_code: input.branchCode?.trim() || null,
     address: input.address.trim(),
     email: input.email?.trim() || null,

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { ChatAdminComposer } from "@/components/chat/chat-admin-composer";
 import { ChatMessageList } from "@/components/chat/chat-message-list";
+import { ChatStaffTools } from "@/components/chat/chat-thread-tools";
 import { PageLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,9 @@ import {
   closeAdminChat,
   fetchAdminChatConversations,
   fetchAdminChatDetail,
+  saveChatPinnedNotice,
+  addChatStaffNote,
+  deleteChatStaffNote,
   sendStaffChatMessage,
   sendStaffChatProducts,
   sendStaffChatQuotation,
@@ -64,6 +68,8 @@ function AdminChatPage() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [query, setQuery] = useState("");
+  const [toolBusy, setToolBusy] = useState(false);
 
   const loadList = useCallback(async () => {
     const status =
@@ -109,6 +115,7 @@ function AdminChatPage() {
       setDetail(null);
       return;
     }
+    setQuery("");
     void loadDetail(selectedId);
   }, [selectedId, loadDetail]);
 
@@ -124,6 +131,55 @@ function AdminChatPage() {
       await loadDetail(selectedId);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
+    }
+  }
+
+  async function handleSavePin(body: string | null) {
+    if (!selectedId) return;
+    setToolBusy(true);
+    try {
+      await saveChatPinnedNotice({
+        data: { conversationId: selectedId, body },
+        ...authServerFnOptions(session),
+      });
+      toast.success(body ? "ปักหมุดประกาศแล้ว" : "เอาหมุดออกแล้ว");
+      await loadDetail(selectedId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "บันทึกประกาศไม่สำเร็จ");
+    } finally {
+      setToolBusy(false);
+    }
+  }
+
+  async function handleAddNote(body: string) {
+    if (!selectedId) return;
+    setToolBusy(true);
+    try {
+      await addChatStaffNote({
+        data: { conversationId: selectedId, body },
+        ...authServerFnOptions(session),
+      });
+      await loadDetail(selectedId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "เพิ่มโน๊ตไม่สำเร็จ");
+    } finally {
+      setToolBusy(false);
+    }
+  }
+
+  async function handleDeleteNote(noteId: string) {
+    if (!selectedId) return;
+    setToolBusy(true);
+    try {
+      await deleteChatStaffNote({
+        data: { conversationId: selectedId, noteId },
+        ...authServerFnOptions(session),
+      });
+      await loadDetail(selectedId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "ลบโน๊ตไม่สำเร็จ");
+    } finally {
+      setToolBusy(false);
     }
   }
 
@@ -320,9 +376,21 @@ function AdminChatPage() {
                     </div>
                   </div>
 
+                  <ChatStaffTools
+                    key={detail.conversation.id}
+                    context={detail.conversation.context}
+                    busy={toolBusy}
+                    query={query}
+                    onQuery={setQuery}
+                    onSavePin={(body) => void handleSavePin(body)}
+                    onAddNote={(body) => void handleAddNote(body)}
+                    onDeleteNote={(noteId) => void handleDeleteNote(noteId)}
+                  />
+
                   <div className="flex min-h-0 flex-1 flex-col">
                     <ChatMessageList
                       messages={detail.messages}
+                      query={query}
                       onQuotationResponded={reloadDetail}
                     />
                   </div>

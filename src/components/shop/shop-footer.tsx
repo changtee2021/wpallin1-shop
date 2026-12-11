@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { MessageCircle, Phone } from "lucide-react";
 
+import { openCookieSettings } from "@/components/cookie-consent";
 import { siteConfig } from "@/lib/site-config";
 
 const brandLink = (path: string) =>
@@ -17,7 +18,7 @@ export function ShopFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-16 border-t border-border bg-surface">
+    <footer className="mt-16 hidden border-t border-border bg-surface lg:block">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         <div className="max-w-sm">
           <img
@@ -79,13 +80,23 @@ export function ShopFooter() {
           <p>
             © {year} {siteConfig.legalName}
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <Link to="/privacy" className="hover:text-foreground">
-              นโยบายความเป็นส่วนตัว
+              นโยบายความเป็นส่วนตัว (PDPA)
             </Link>
             <Link to="/terms" className="hover:text-foreground">
-              ข้อกำหนดการใช้งาน
+              เงื่อนไขการใช้บริการ
             </Link>
+            <Link to="/cookies" className="hover:text-foreground">
+              นโยบายคุกกี้
+            </Link>
+            <button
+              type="button"
+              onClick={openCookieSettings}
+              className="hover:text-foreground"
+            >
+              ตั้งค่าคุกกี้
+            </button>
           </div>
         </div>
       </div>

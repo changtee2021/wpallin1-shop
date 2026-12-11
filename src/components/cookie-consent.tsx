@@ -45,7 +45,7 @@ export function CookieConsent() {
     <div
       role="dialog"
       aria-label={t("cookie.banner.title")}
-      className="fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
+      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-50 border-t bg-background/95 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:bottom-0"
     >
       <div className="mx-auto flex max-w-4xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm text-muted-foreground">
@@ -53,12 +53,20 @@ export function CookieConsent() {
             {t("cookie.banner.title")}
           </p>
           <p className="mt-1">{t("cookie.banner.body")}</p>
-          <Link
-            to="/cookies"
-            className="mt-1 inline-block underline hover:text-foreground"
-          >
-            {t("footer.cookies")}
-          </Link>
+          <div className="mt-1 flex flex-wrap gap-3">
+            <Link
+              to="/cookies"
+              className="inline-block underline hover:text-foreground"
+            >
+              {t("footer.cookies")}
+            </Link>
+            <Link
+              to="/privacy"
+              className="inline-block underline hover:text-foreground"
+            >
+              {t("footer.privacy")}
+            </Link>
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button

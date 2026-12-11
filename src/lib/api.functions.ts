@@ -19,10 +19,12 @@ import { getHealth } from "@/services/health.service";
 import {
   listCategories,
   listPublicProducts,
+  getProductById,
   getProductBySlug,
   getShopFilterFacets,
   stripOptionPrices,
 } from "@/services/catalog.service";
+import { listHomeShelves } from "@/services/master-catalog.service";
 import { smartSearchProducts } from "@/services/smart-search.service";
 import {
   enforceRateLimit,
@@ -109,6 +111,7 @@ import {
 } from "@/services/tier.service";
 import {
   submitDealerApplication as submitDealerApplicationFn,
+  submitPublicPartnerApplication as submitPublicPartnerApplicationFn,
   listDealerApplications,
   approveDealerApplication,
   rejectDealerApplication,
@@ -129,6 +132,10 @@ export const fetchPublicProducts = createServerFn({ method: "GET" })
     const supabase = await getAdminClient();
     return listPublicProducts(supabase, data);
   });
+
+export const fetchHomeShelves = createServerFn({ method: "GET" }).handler(async () =>
+  listHomeShelves(),
+);
 
 export const fetchCategories = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -383,7 +390,7 @@ export const saveTaxInvoiceProfileFn = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid().optional(),
         companyName: z.string().min(1),
-        taxId: z.string().min(1),
+        taxId: z.string().optional(),
         branchCode: z.string().optional(),
         address: z.string().min(1),
         email: z.string().email().optional().or(z.literal("")),
@@ -454,6 +461,7 @@ export const saveCartItemOptions = createServerFn({ method: "POST" })
       cartContext(context.userId, data.sessionId),
       data.itemId,
       data.selectedOptions,
+      data.variantId,
     );
   });
 
@@ -466,6 +474,26 @@ export const fetchProductOptionGroups = createServerFn({ method: "GET" })
     return stripOptionPrices(
       await listProductOptionGroups(supabase, data.productId),
     );
+  });
+
+export const fetchCartItemEditorData = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) =>
+    z.object({ productId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const supabase = await getAdminClient();
+    const [product, dbOptionGroups] = await Promise.all([
+      getProductById(supabase, data.productId),
+      listProductOptionGroups(supabase, data.productId),
+    ]);
+    const rawGroups =
+      product && product.optionGroups.length > 0
+        ? product.optionGroups
+        : dbOptionGroups;
+    return {
+      product,
+      optionGroups: stripOptionPrices(rawGroups),
+    };
   });
 
 export const removeFromCart = createServerFn({ method: "POST" })
@@ -1269,6 +1297,27 @@ export const submitDealerApplication = createServerFn({ method: "POST" })
     return { ok: true, id: result.id };
   });
 
+export const submitPublicPartnerApplication = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        companyName: z.string().trim().min(1).max(200),
+        taxId: z.string().trim().max(32).optional(),
+        contactName: z.string().trim().min(1).max(120),
+        contactPhone: z.string().trim().min(8).max(32),
+        contactEmail: z.string().trim().email().max(160),
+        businessType: z.string().trim().max(64).optional(),
+        address: z.string().trim().max(500).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getAdminClient } = await import("@/lib/server-fns/_shared");
+    const admin = await getAdminClient();
+    const result = await submitPublicPartnerApplicationFn(admin, data);
+    return { ok: true, id: result.id };
+  });
+
 export const fetchMyDealerApplication = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) =>
@@ -1538,7 +1587,7 @@ export {
   saveAdminCategory,
 } from "@/lib/server-fns/categories";
 
-export { fetchMemberProductPrices } from "@/lib/server-fns/pricing";
+export { fetchMemberProductPrices, quoteCustomProduct } from "@/lib/server-fns/pricing";
 
 export {
   fetchAdminSupportTickets,
@@ -1554,6 +1603,9 @@ export {
   requestChatHandoff,
   fetchAdminChatConversations,
   fetchAdminChatDetail,
+  saveChatPinnedNotice,
+  addChatStaffNote,
+  deleteChatStaffNote,
   assignAdminChat,
   sendStaffChatMessage,
   closeAdminChat,

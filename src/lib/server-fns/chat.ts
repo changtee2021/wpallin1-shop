@@ -21,11 +21,15 @@ import {
   createConversation,
   findOpenConversation,
   getConversationById,
+  hideStaffNotes,
   insertChatMessage,
   listAdminChatConversations,
   listConversationMessages,
   mapProductToChatCard,
+  mergeConversationContext,
+  readStaffNotes,
   updateConversation,
+  visitorContextPatch,
   type ChatSessionDto,
 } from "@/services/chat.service";
 import { listPublicProducts } from "@/services/catalog.service";
@@ -112,8 +116,8 @@ async function loadOrCreateSession(
 
     const greeting =
       aiAccess.mode === "premium"
-        ? "สวัสดีค่ะ/ครับ ผมเป็นผู้ช่วย AI ของ WP ALL — ช่วยหาสินค้า ตอบคำถาม หรือส่งต่อเจ้าหน้าที่ได้เลย"
-        : "สวัสดีค่ะ/ครับ ยินดีช่วยเหลือ — ถามเรื่องจัดส่ง ชำระเงิน สมัครตัวแทน หรือกด «คุยเจ้าหน้าที่» ได้เลย";
+        ? "สวัสดีค่ะ 👋 หนูเป็นผู้ช่วยของ WP ALL ช่วยหาสินค้า ตอบคำถาม หรือส่งต่อเจ้าหน้าที่ได้เลยค่ะ"
+        : "สวัสดีค่ะ 👋 ยินดีช่วยเหลือนะคะ ถามเรื่องจัดส่ง ชำระเงิน สมัครตัวแทน หรือกด «คุยเจ้าหน้าที่» ได้เลยค่ะ";
 
     await insertChatMessage(supabase, {
       conversationId: conversation.id,
@@ -122,21 +126,26 @@ async function loadOrCreateSession(
       metadata: { kind: "greeting", mode: aiAccess.mode },
     });
   } else if (input.context && Object.keys(input.context).length) {
-    await supabase
-      .from("chat_conversations")
-      .update({
-        context: { ...conversation.context, ...input.context },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", conversation.id);
-    conversation = {
-      ...conversation,
-      context: { ...conversation.context, ...input.context },
-    };
+    const incoming = visitorContextPatch(input.context);
+    if (Object.keys(incoming).length) {
+      const context = { ...conversation.context, ...incoming };
+      await supabase
+        .from("chat_conversations")
+        .update({
+          context,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", conversation.id);
+      conversation = { ...conversation, context };
+    }
   }
 
   const messages = await listConversationMessages(supabase, conversation.id);
-  return { conversation, messages, aiAccess };
+  return {
+    conversation: hideStaffNotes(conversation),
+    messages,
+    aiAccess,
+  };
 }
 
 export const fetchChatSession = createServerFn({ method: "GET" })
@@ -229,10 +238,9 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       metadata,
     });
 
-    if (
-      conversation.status === "assigned" ||
-      conversation.status === "waiting"
-    ) {
+    // Staff has joined. Keep the bot quiet so it does not talk over a person.
+    // "waiting" still gets bot answers — the customer is not left in silence.
+    if (conversation.status === "assigned") {
       const messages = await listConversationMessages(
         supabase,
         conversation.id,
@@ -245,19 +253,11 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       };
     }
 
-    if (conversation.mode === "human") {
-      const messages = await listConversationMessages(
-        supabase,
-        conversation.id,
-      );
-      return { conversation, messages, aiAccess, visitorMessage: visitorMsg };
-    }
-
     if (metadata.kind === "image" || metadata.kind === "file") {
       await insertChatMessage(supabase, {
         conversationId: conversation.id,
         senderType: "bot",
-        body: "ได้รับไฟล์แล้วค่ะ/ครับ — หากต้องการให้เจ้าหน้าที่ช่วยดูรายละเอียด กด «คุยเจ้าหน้าที่» ได้เลย",
+        body: "ได้รับไฟล์แล้วค่ะ 📎 ถ้าอยากให้เจ้าหน้าที่ช่วยดูรายละเอียด กด «คุยเจ้าหน้าที่» ได้เลยนะคะ",
         metadata: { kind: "text" },
       });
       const messages = await listConversationMessages(
@@ -411,7 +411,7 @@ export const requestChatHandoff = createServerFn({ method: "POST" })
     );
 
     return {
-      conversation: updated!,
+      conversation: hideStaffNotes(updated!),
       messages: updatedMessages,
       referenceId,
     };
@@ -456,6 +456,90 @@ export const fetchAdminChatDetail = createServerFn({ method: "GET" })
       data.conversationId,
     );
     return { conversation, messages };
+  });
+
+export const saveChatPinnedNotice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        body: z.string().max(300).nullable(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireStaff(context.userId);
+    const supabase = await getAdminClient();
+    const body = data.body?.trim() ?? "";
+    const conversation = await mergeConversationContext(
+      supabase,
+      data.conversationId,
+      {
+        pinned: body
+          ? { body, at: new Date().toISOString() }
+          : null,
+      },
+    );
+    return { conversation };
+  });
+
+export const addChatStaffNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        body: z.string().trim().min(1).max(500),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireStaff(context.userId);
+    const supabase = await getAdminClient();
+    const current = await getConversationById(supabase, data.conversationId);
+    if (!current) throw new Error("Conversation not found");
+    const notes = [
+      ...readStaffNotes(current.context),
+      {
+        id: crypto.randomUUID(),
+        body: data.body.trim(),
+        at: new Date().toISOString(),
+        by: context.userId,
+      },
+    ];
+    const conversation = await mergeConversationContext(
+      supabase,
+      data.conversationId,
+      { notes },
+    );
+    return { conversation };
+  });
+
+export const deleteChatStaffNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        noteId: z.string().min(1),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireStaff(context.userId);
+    const supabase = await getAdminClient();
+    const current = await getConversationById(supabase, data.conversationId);
+    if (!current) throw new Error("Conversation not found");
+    const notes = readStaffNotes(current.context).filter(
+      (note) => note.id !== data.noteId,
+    );
+    const conversation = await mergeConversationContext(
+      supabase,
+      data.conversationId,
+      { notes },
+    );
+    return { conversation };
   });
 
 export const assignAdminChat = createServerFn({ method: "POST" })
@@ -646,7 +730,7 @@ export const sendStaffChatProducts = createServerFn({ method: "POST" })
       conversationId: data.conversationId,
       senderType: "staff",
       senderId: context.userId,
-      body: data.body ?? "แนะนำสินค้าให้ดูค่ะ/ครับ",
+      body: data.body ?? "แนะนำสินค้าให้ดูค่ะ",
       metadata: { kind: "product", productCards: cards },
     });
 
@@ -705,7 +789,7 @@ export const sendStaffChatQuotation = createServerFn({ method: "POST" })
       senderType: "staff",
       senderId: context.userId,
       body:
-        data.body ?? `ส่งใบเสนอราคา ${quote.quotationNumber} ให้แล้วค่ะ/ครับ`,
+        data.body ?? `ส่งใบเสนอราคา ${quote.quotationNumber} ให้แล้วค่ะ`,
       metadata: {
         kind: "quotation",
         quotation: {
@@ -773,4 +857,107 @@ export const saveChatSettingsAdmin = createServerFn({ method: "POST" })
     ]);
 
     return { ok: true };
+  });
+
+export const toggleChatMessageLike = createServerFn({ method: "POST" })
+  .middleware([optionalSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        guestSessionId: guestSessionSchema.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = await getAdminClient();
+    const conv = await getConversationById(supabase, data.conversationId);
+    if (!conv) throw new Error("ไม่พบห้องแชท");
+    assertConversationAccess(conv, {
+      userId: context.userId,
+      guestSessionId: data.guestSessionId,
+    });
+
+    const { data: msg, error } = await supabase
+      .from("chat_messages")
+      .select("id, metadata")
+      .eq("id", data.messageId)
+      .eq("conversation_id", data.conversationId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!msg) throw new Error("ไม่พบข้อความ");
+
+    const actor = context.userId ?? data.guestSessionId ?? "visitor";
+    const meta = (msg.metadata ?? {}) as Record<string, unknown>;
+    const likes = Array.isArray(meta.likes) ? (meta.likes as string[]) : [];
+    const nextLikes = likes.includes(actor)
+      ? likes.filter((id) => id !== actor)
+      : [...likes, actor];
+
+    const { error: updErr } = await supabase
+      .from("chat_messages")
+      .update({ metadata: { ...meta, likes: nextLikes } })
+      .eq("id", data.messageId);
+    if (updErr) throw new Error(updErr.message);
+
+    const messages = await listConversationMessages(
+      supabase,
+      data.conversationId,
+    );
+    return { messages };
+  });
+
+export const unsendChatMessage = createServerFn({ method: "POST" })
+  .middleware([optionalSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        conversationId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        guestSessionId: guestSessionSchema.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = await getAdminClient();
+    const conv = await getConversationById(supabase, data.conversationId);
+    if (!conv) throw new Error("ไม่พบห้องแชท");
+    assertConversationAccess(conv, {
+      userId: context.userId,
+      guestSessionId: data.guestSessionId,
+    });
+
+    const { data: msg, error } = await supabase
+      .from("chat_messages")
+      .select("id, sender_type, metadata")
+      .eq("id", data.messageId)
+      .eq("conversation_id", data.conversationId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!msg) throw new Error("ไม่พบข้อความ");
+    if (msg.sender_type !== "visitor") {
+      throw new Error("ยกเลิกได้เฉพาะข้อความของตัวเอง");
+    }
+
+    const meta = (msg.metadata ?? {}) as Record<string, unknown>;
+    const { error: updErr } = await supabase
+      .from("chat_messages")
+      .update({
+        body: "ยกเลิกข้อความแล้ว",
+        metadata: {
+          ...meta,
+          unsent: true,
+          unsentAt: new Date().toISOString(),
+          attachments: undefined,
+        },
+      })
+      .eq("id", data.messageId);
+    if (updErr) throw new Error(updErr.message);
+
+    const messages = await listConversationMessages(
+      supabase,
+      data.conversationId,
+    );
+    return { messages };
   });

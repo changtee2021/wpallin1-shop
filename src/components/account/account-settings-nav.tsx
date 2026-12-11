@@ -13,11 +13,13 @@ export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
 type AccountSettingsNavProps = {
   activeSection: SettingsSectionId;
+  sections?: readonly (typeof SETTINGS_SECTIONS)[number][];
   className?: string;
 };
 
 export function AccountSettingsNav({
   activeSection,
+  sections = SETTINGS_SECTIONS,
   className,
 }: AccountSettingsNavProps) {
   return (
@@ -27,7 +29,7 @@ export function AccountSettingsNav({
         className,
       )}
     >
-      {SETTINGS_SECTIONS.map((section) => {
+      {sections.map((section) => {
         const active = activeSection === section.id;
         return (
           <Link

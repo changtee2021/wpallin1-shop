@@ -48,7 +48,7 @@ export function ShopSearchForm({ className }: { className?: string }) {
         placeholder="ค้นหาสินค้า ชื่อ หรือ SKU"
         aria-label="ค้นหาสินค้า"
         enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground md:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {query ? (
         <button
@@ -62,7 +62,7 @@ export function ShopSearchForm({ className }: { className?: string }) {
       ) : null}
       <button
         type="submit"
-        className="m-1 h-9 shrink-0 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/85"
+        className="m-1 h-9 min-w-11 shrink-0 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-colors hover:bg-foreground/85 min-[400px]:px-5"
       >
         ค้นหา
       </button>

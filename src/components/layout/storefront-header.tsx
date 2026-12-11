@@ -1,18 +1,8 @@
 import { Link, useLocation, useRouterState } from "@tanstack/react-router";
-import {
-  Check,
-  ChevronDown,
-  Globe,
-  Menu,
-  Phone,
-  ShoppingCart,
-} from "lucide-react";
+import { Check, ChevronDown, Globe, Menu, Phone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { AccountMenuButton } from "@/components/account/account-menu-button";
 import { ArrowFillLink } from "@/components/brand/arrow-fill-link";
-import { NotificationBell } from "@/components/notifications/notification-bell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -21,8 +11,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { useAuth } from "@/hooks/use-auth";
-import { useCart } from "@/hooks/use-cart";
 import {
   HREFLANG,
   LOCALE_OPTIONS,
@@ -31,7 +19,6 @@ import {
   useT,
 } from "@/i18n";
 import type { TranslationKey } from "@/i18n/types";
-import { COMMERCE_ENABLED } from "@/lib/features";
 import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
@@ -172,45 +159,6 @@ function useScrolledPast(offset: number) {
   return scrolled;
 }
 
-function CommerceActions() {
-  const { t } = useT();
-  const { user } = useAuth();
-  const { cart } = useCart();
-
-  return (
-    <>
-      {user ? <NotificationBell triggerClassName={headerIconClass} /> : null}
-      <Button
-        variant="ghost"
-        size="icon"
-        className={cn("relative", headerIconClass)}
-        asChild
-      >
-        <Link to="/cart" aria-label={t("nav.cart")}>
-          <ShoppingCart className="size-5" />
-          {cart.itemCount > 0 ? (
-            <Badge className="absolute -top-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-accent p-0 text-[10px] text-white">
-              {cart.itemCount > 99 ? "99+" : cart.itemCount}
-            </Badge>
-          ) : null}
-        </Link>
-      </Button>
-      {user ? (
-        <AccountMenuButton />
-      ) : (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-white hover:bg-white/10 hover:text-white"
-          asChild
-        >
-          <Link to="/login">{t("nav.login")}</Link>
-        </Button>
-      )}
-    </>
-  );
-}
-
 function MobileMenu() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
@@ -258,6 +206,19 @@ function MobileMenu() {
                 </Link>
               </li>
             ))}
+            <li className="border-t border-white/30">
+              <Link
+                to="/shop"
+                onClick={() => setOpen(false)}
+                className="flex min-h-14 items-baseline gap-4 py-3 text-2xl font-semibold text-white/90 hover:text-white"
+                activeProps={{ className: "text-white" }}
+              >
+                <span className="brand-index text-white/40">
+                  {String(SITE_NAV.length + 1).padStart(2, "0")}
+                </span>
+                {t("nav.store")}
+              </Link>
+            </li>
             <li>
               <Link
                 to="/partners"
@@ -265,7 +226,7 @@ function MobileMenu() {
                 className="flex min-h-14 items-baseline gap-4 py-3 text-2xl font-semibold text-white/90 hover:text-white"
               >
                 <span className="brand-index text-white/40">
-                  {String(SITE_NAV.length + 1).padStart(2, "0")}
+                  {String(SITE_NAV.length + 2).padStart(2, "0")}
                 </span>
                 {t("nav.partners")}
               </Link>
@@ -373,11 +334,34 @@ export function StorefrontHeader() {
                   )}
                 </Link>
               ))}
+              <span
+                aria-hidden
+                className="mx-2 h-4 w-px shrink-0 bg-white/55"
+              />
+              <Link
+                to="/shop"
+                className="group relative inline-flex min-h-11 items-center px-3.5 text-[15px] text-white/80 transition-colors hover:text-white"
+                activeProps={{ className: "text-white" }}
+              >
+                {({ isActive }) => (
+                  <>
+                    {t("nav.store")}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute inset-x-3.5 bottom-2 h-px origin-left bg-accent transition-transform duration-300",
+                        isActive
+                          ? "scale-x-100"
+                          : "scale-x-0 group-hover:scale-x-100",
+                      )}
+                    />
+                  </>
+                )}
+              </Link>
             </nav>
 
             <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
               <LocaleToggle className="hidden sm:inline-flex" />
-              {COMMERCE_ENABLED ? <CommerceActions /> : null}
               <ArrowFillLink to="/contact" className="hidden md:inline-flex">
                 {t("site.cta.contactUs")}
               </ArrowFillLink>

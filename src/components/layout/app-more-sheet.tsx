@@ -10,13 +10,14 @@ import {
   LayoutDashboard,
   LogOut,
   MessageCircle,
+  Package,
   Settings,
   Shield,
   Store,
   Tag,
   Wallet,
 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { AccountHelpDialog } from "@/components/account/account-help-dialog";
 import { useSignOutConfirm } from "@/components/auth/sign-out-confirm";
@@ -32,59 +33,62 @@ import { useChatUiSafe } from "@/hooks/use-chat-ui";
 import type { AppNavZone } from "@/hooks/use-app-nav";
 import { useT } from "@/i18n";
 import type { TranslationKey } from "@/i18n/types";
+import { siteConfig } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
 type MoreLink = {
   to?: string;
+  href?: string;
   label: string;
+  hint?: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconClassName?: string;
   search?: Record<string, unknown>;
   action?: "help" | "chat";
+  dividerBefore?: boolean;
 };
 
-type MoreSection = {
-  titleKey: TranslationKey;
-  links: MoreLink[];
-};
+function LineMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path
+        fill="currentColor"
+        d="M19.4 10.3c0-3.8-3.8-6.8-8.4-6.8S2.6 6.5 2.6 10.3c0 3.4 3 6.2 7 6.7.3.1.6.2.7.5.1.2.1.6 0 .8l-.1.9c0 .3-.1 1 .9.6.9-.4 5-3 6.8-5.1 1.3-1.4 1.5-2.8 1.5-4.4z"
+      />
+    </svg>
+  );
+}
 
-function sectionsForStoreZone(user: boolean): MoreSection[] {
-  const sections: MoreSection[] = [
+const menuRowClass =
+  "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted";
+
+function storeMenuLinks(user: boolean): MoreLink[] {
+  return [
+    { to: "/account/wishlist", label: "รายการโปรด", icon: Heart },
+    ...(user
+      ? [{ to: "/chat", label: "แชทกับเรา", icon: MessageCircle }]
+      : []),
     {
-      titleKey: "account.section.tools",
-      links: [{ to: "/inspiration", label: "แรงบันดาลใจ", icon: ImageIcon }],
+      to: "/about",
+      label: "เกี่ยวกับเรา",
+      icon: Store,
+      dividerBefore: true,
     },
+    ...(user
+      ? [{ label: "help", icon: CircleHelp, action: "help" as const }]
+      : []),
     {
-      titleKey: "account.section.mine",
-      links: [
-        { to: "/account/wishlist", label: "รายการโปรด", icon: Heart },
-        ...(user
-          ? [
-              {
-                to: "/account/notifications",
-                label: "แจ้งเตือน",
-                icon: Bell,
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      titleKey: "account.section.about",
-      links: [{ to: "/about", label: "เกี่ยวกับเรา", icon: Store }],
+      to: user ? "/account" : "/login",
+      label: "ตั้งค่า",
+      icon: Settings,
+      search: user
+        ? { tab: "settings", section: "personal" }
+        : {
+            tab: "login",
+            redirect: "/account?tab=settings&section=personal",
+          },
     },
   ];
-
-  if (user) {
-    sections.push({
-      titleKey: "account.section.support",
-      links: [
-        { label: "help", icon: CircleHelp, action: "help" },
-        { label: "chat", icon: MessageCircle, action: "chat" },
-      ],
-    });
-  }
-
-  return sections;
 }
 
 function linksForZone(
@@ -99,6 +103,7 @@ function linksForZone(
 
   if (zone === "account") {
     return [
+      { to: "/account/orders", label: "คำสั่งซื้อ", icon: Package },
       {
         to: "/account/tax-invoices",
         label: "ใบกำกับภาษี",
@@ -168,18 +173,40 @@ function MoreLinkRow({
   onChat: () => void;
   t: (key: TranslationKey) => string;
 }) {
+  const icon = (
+    <link.icon
+      className={cn("size-5 shrink-0 text-muted-foreground", link.iconClassName)}
+    />
+  );
+  const label = (
+    <>
+      <span className="min-w-0 flex-1 text-left">
+        {link.action === "help"
+          ? t("account.help")
+          : link.action === "chat"
+            ? t("account.chat")
+            : link.label}
+      </span>
+      {link.hint ? (
+        <span className="shrink-0 text-xs font-normal text-muted-foreground">
+          {link.hint}
+        </span>
+      ) : null}
+    </>
+  );
+
   if (link.action === "help") {
     return (
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted"
+        className={menuRowClass}
         onClick={() => {
           onClose();
           onHelp();
         }}
       >
-        <link.icon className="size-5 text-muted-foreground" />
-        {t("account.help")}
+        {icon}
+        {label}
       </button>
     );
   }
@@ -188,15 +215,30 @@ function MoreLinkRow({
     return (
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted"
+        className={menuRowClass}
         onClick={() => {
           onClose();
           onChat();
         }}
       >
-        <link.icon className="size-5 text-muted-foreground" />
-        {t("account.chat")}
+        {icon}
+        {label}
       </button>
+    );
+  }
+
+  if (link.href) {
+    return (
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={menuRowClass}
+        onClick={onClose}
+      >
+        {icon}
+        {label}
+      </a>
     );
   }
 
@@ -206,11 +248,11 @@ function MoreLinkRow({
     <Link
       to={link.to}
       search={link.search}
-      className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted"
+      className={menuRowClass}
       onClick={onClose}
     >
-      <link.icon className="size-5 text-muted-foreground" />
-      {link.label}
+      {icon}
+      {label}
     </Link>
   );
 }
@@ -236,7 +278,7 @@ export function AppMoreSheet({
   const { openChat } = useChatUiSafe();
   const [helpOpen, setHelpOpen] = useState(false);
   const flatLinks = linksForZone(zone, isAdmin, isDealer, !!user);
-  const storeSections = zone === "store" ? sectionsForStoreZone(!!user) : null;
+  const storeLinks = zone === "store" ? storeMenuLinks(!!user) : null;
   const sheetTitle = title ?? t("nav.more") ?? "เพิ่มเติม";
 
   const close = () => onOpenChange(false);
@@ -254,7 +296,7 @@ export function AppMoreSheet({
           <nav className="mt-4 grid gap-1">
             {leadingLinks.map((link) => (
               <MoreLinkRow
-                key={link.to ?? link.label}
+                key={`lead-${link.to ?? link.label}`}
                 link={link}
                 onClose={close}
                 onHelp={() => setHelpOpen(true)}
@@ -263,23 +305,20 @@ export function AppMoreSheet({
               />
             ))}
 
-            {storeSections
-              ? storeSections.map((section) => (
-                  <div key={section.titleKey} className="mt-2 first:mt-0">
-                    <p className="px-3 pb-1 pt-2 text-xs font-semibold tracking-wide text-muted-foreground">
-                      {t(section.titleKey)}
-                    </p>
-                    {section.links.map((link) => (
-                      <MoreLinkRow
-                        key={(link.to ?? link.label) + section.titleKey}
-                        link={link}
-                        onClose={close}
-                        onHelp={() => setHelpOpen(true)}
-                        onChat={() => openChat()}
-                        t={t}
-                      />
-                    ))}
-                  </div>
+            {storeLinks
+              ? storeLinks.map((link) => (
+                  <Fragment key={`store-${link.href ?? link.action ?? link.to}-${link.label}`}>
+                    {link.dividerBefore ? (
+                      <div className="my-1 border-t" />
+                    ) : null}
+                    <MoreLinkRow
+                      link={link}
+                      onClose={close}
+                      onHelp={() => setHelpOpen(true)}
+                      onChat={() => openChat()}
+                      t={t}
+                    />
+                  </Fragment>
                 ))
               : flatLinks.map((link) => (
                   <MoreLinkRow
@@ -292,27 +331,29 @@ export function AppMoreSheet({
                   />
                 ))}
 
-            <div className="mt-2 border-t pt-2">
-              {user ? (
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-destructive hover:bg-muted"
-                  onClick={requestSignOut}
-                >
-                  <LogOut className="size-5" />
-                  {t("nav.logout") ?? "ออกจากระบบ"}
-                </button>
-              ) : zone !== "store" ? (
-                <Link
-                  to="/login"
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted"
-                  onClick={close}
-                >
-                  <LogOut className="size-5" />
-                  {t("nav.login")}
-                </Link>
-              ) : null}
-            </div>
+            {user || zone !== "store" ? (
+              <div className="mt-2 border-t pt-2">
+                {user ? (
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-destructive hover:bg-muted"
+                    onClick={requestSignOut}
+                  >
+                    <LogOut className="size-5" />
+                    {t("nav.logout") ?? "ออกจากระบบ"}
+                  </button>
+                ) : (
+                  <Link
+                    to="/login"
+                    className={menuRowClass}
+                    onClick={close}
+                  >
+                    <LogOut className="size-5" />
+                    {t("nav.login")}
+                  </Link>
+                )}
+              </div>
+            ) : null}
           </nav>
         </SheetContent>
       </Sheet>

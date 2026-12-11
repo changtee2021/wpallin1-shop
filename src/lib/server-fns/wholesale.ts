@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getAdminClient } from "@/lib/server-fns/_shared";
 import { cartContext } from "@/lib/server-fns/_shared";
 import { addToCart, getCart } from "@/services/cart.service";
+import { findMasterProduct, listMasterProducts } from "@/services/master-catalog.service";
 import { listPublicProducts } from "@/services/catalog.service";
 import { getOrderDetail } from "@/services/order.service";
 import { resolveProductUnitPrice } from "@/services/pricing-resolver";
@@ -32,12 +33,15 @@ export const quickOrderBySku = createServerFn({ method: "POST" })
     const results: Array<{ sku: string; ok: boolean; message?: string }> = [];
 
     for (const line of data.lines) {
-      const { data: products } = await supabase
-        .from("products")
-        .select("id")
-        .eq("sku", line.sku.trim())
-        .eq("is_active", true)
-        .maybeSingle();
+      const master = await findMasterProduct(line.sku.trim());
+      const { data: products } = master
+        ? { data: { id: master.id } }
+        : await supabase
+            .from("products")
+            .select("id")
+            .eq("sku", line.sku.trim())
+            .eq("is_active", true)
+            .maybeSingle();
 
       if (!products) {
         results.push({ sku: line.sku, ok: false, message: "ไม่พบ SKU" });
@@ -157,6 +161,21 @@ export const searchOrderProducts = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const supabase = await getAdminClient();
     const q = data.q.trim().replace(/[%_]/g, "");
+    const listed = await listMasterProducts({ search: q, pageSize: data.limit ?? 8 });
+    const fromMaster = listed?.data ?? [];
+    if (fromMaster.length) {
+      return fromMaster.map((row) => ({
+        id: row.id,
+        slug: row.slug,
+        sku: row.sku,
+        name: row.name,
+        price: row.retailPrice,
+        moq: row.moq,
+        stock: row.stock,
+        imageUrl: row.imageUrl,
+      }));
+    }
+
     const { data: rows } = await supabase
       .from("products")
       .select(
@@ -176,6 +195,7 @@ export const searchOrderProducts = createServerFn({ method: "GET" })
           : Number(row.retail_price);
         return {
           id: row.id,
+          slug: row.slug,
           sku: row.sku ?? "",
           name: row.name,
           price,

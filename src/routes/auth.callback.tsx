@@ -16,13 +16,37 @@ function AuthCallbackPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
+    let settled = false;
+    const finish = (hasSession: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (hasSession) {
         navigateAfterAuth(navigate);
-        return;
+      } else {
+        void navigate({ to: "/login" });
       }
-      void navigate({ to: "/login" });
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) finish(true);
     });
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) finish(true);
+    });
+
+    const timer = window.setTimeout(() => {
+      void supabase.auth.getSession().then(({ data }) => {
+        finish(Boolean(data.session));
+      });
+    }, 3000);
+
+    return () => {
+      window.clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, [navigate]);
 
   return (

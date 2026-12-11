@@ -15,6 +15,8 @@ export const productListSchema = z.object({
   material: z.array(z.string()).optional(),
   sortBy: z.enum(["name", "retail_price", "created_at"]).optional(),
   sortDir: z.enum(["asc", "desc"]).optional(),
+  withImage: z.boolean().optional(),
+  groupVariants: z.boolean().optional(),
 });
 
 export const cartCtxSchema = z.object({
@@ -49,6 +51,7 @@ export const cartItemSchema = cartCtxSchema.extend({
 export const updateCartItemOptionsSchema = cartCtxSchema.extend({
   itemId: z.string().uuid(),
   selectedOptions: z.record(z.string(), z.string()),
+  variantId: z.string().uuid().optional(),
 });
 
 export const quotationBuyerSchema = z
@@ -95,6 +98,7 @@ export const checkoutSchema = z.object({
   postalCode: z.string().optional(),
   note: z.string().optional(),
   paymentMethod: z.enum(["bank_transfer", "wallet", "credit"]).optional(),
+  fulfillment: z.enum(["pickup", "deliver"]).optional(),
   affiliateCode: z.string().optional(),
   itemIds: z.array(z.string().uuid()).optional(),
 });

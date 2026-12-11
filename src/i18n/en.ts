@@ -18,6 +18,7 @@ export const en: Translations = {
   "nav.inspiration": "Inspiration",
   "nav.dealerRegister": "Dealers",
   "nav.about": "About Us",
+  "nav.store": "Store",
   "nav.contact": "Contact",
   "nav.login": "Log in",
   "nav.signup": "Sign up",

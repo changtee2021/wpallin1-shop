@@ -15,7 +15,10 @@ import {
   incrementCouponUsage,
   releaseCouponUsage,
 } from "@/services/coupon.service";
-import { assertCanPurchase } from "@/services/purchase-access.service";
+import {
+  assertCanPurchase,
+  assertPartnerPaymentMethod,
+} from "@/services/purchase-access.service";
 import { decrementStockForPaidOrder } from "@/services/inventory.service";
 import {
   recordPaidOrderStats,
@@ -101,7 +104,7 @@ export async function placeOrder(
   const { data: cartItems } = await supabase
     .from("cart_items")
     .select(
-      "id, product_id, configuration_id, product_name, sku, qty, unit_price, line_total",
+      "id, product_id, configuration_id, product_name, sku, qty, unit_price, line_total, config_snapshot",
     )
     .eq("cart_id", cartRow.id);
 
@@ -117,6 +120,13 @@ export async function placeOrder(
     qty: number;
     unit_price: number;
     line_total: number;
+    spec?: {
+      widthMm: number;
+      heightMm: number;
+      billableQty: number;
+      priceTier: string;
+      options: Record<string, string>;
+    };
   }> = [];
 
   for (const item of checkoutItems) {
@@ -136,6 +146,44 @@ export async function placeOrder(
     const product = await getProductById(supabase, item.product_id);
     if (!product) throw new Error(`สินค้า ${item.product_name} ไม่พร้อมขาย`);
 
+    const selected = (
+      (item.config_snapshot as { options?: Record<string, string> } | null)
+        ?.options ?? {}
+    );
+    if (
+      product.productType === "custom" &&
+      product.optionGroups.some((group) => group.groupKey === "width_mm")
+    ) {
+      const { quoteWscCustomLine } = await import(
+        "@/services/wsc-custom-quote.service"
+      );
+      const quote = await quoteWscCustomLine(supabase, userId, {
+        productId: product.id,
+        sku: product.sku,
+        groups: product.optionGroups,
+        selected,
+        qty: Number(item.qty),
+      });
+      const widthCm = quote.widthMm / 10;
+      const heightCm = quote.heightMm / 10;
+      orderItems.push({
+        product_id: item.product_id,
+        product_name: `${product.name} · ${widthCm}×${heightCm} ซม.`.slice(0, 200),
+        sku: product.sku,
+        qty: Number(item.qty),
+        unit_price: quote.unitPrice,
+        line_total: quote.lineTotal,
+        spec: {
+          widthMm: quote.widthMm,
+          heightMm: quote.heightMm,
+          billableQty: quote.billableQty,
+          priceTier: quote.priceTier,
+          options: quote.optionLabels,
+        },
+      });
+      continue;
+    }
+
     const unitPrice = await resolveProductUnitPrice(
       supabase,
       userId,
@@ -152,8 +200,16 @@ export async function placeOrder(
     });
   }
 
+  if (!orderItems.length) throw new Error("ไม่มีรายการที่พร้อมขาย");
+  if (orderItems.some((item) => !(item.unit_price > 0) || !(item.line_total > 0))) {
+    throw new Error("มีสินค้าที่ยังไม่มีราคาขายในตะกร้า นำออกก่อนสั่งซื้อ");
+  }
+
+  const isPickup =
+    input.fulfillment === "pickup" ||
+    input.line1.trim().startsWith("รับสินค้าเอง");
   const subtotal = orderItems.reduce((s, i) => s + i.line_total, 0);
-  const shippingFee = await getDefaultShippingFee(supabase);
+  const shippingFee = isPickup ? 0 : await getDefaultShippingFee(supabase);
   const fullCartDiscount = Number(cartRow.discount ?? cartDto.discount);
   const discount =
     selectedItemIds && cartDto.subtotal > 0
@@ -163,6 +219,10 @@ export async function placeOrder(
   const totals = calcOrderTotals(subtotal, shippingFee, discount);
   const shippingAddress = toAddressJson(input);
   const paymentMethod = input.paymentMethod ?? "bank_transfer";
+
+  if (paymentMethod === "wallet" || paymentMethod === "credit") {
+    await assertPartnerPaymentMethod(supabase, userId);
+  }
 
   if (paymentMethod === "wallet") {
     const { getWalletSummary } = await import("@/services/wallet.service");
@@ -178,7 +238,9 @@ export async function placeOrder(
     await validateCreditCheckout(supabase, userId, totals.grandTotal);
   }
 
-  const orderMetadata: Record<string, unknown> = {};
+  const orderMetadata: Record<string, unknown> = {
+    fulfillment: isPickup ? "pickup" : "deliver",
+  };
   if (paymentMethod === "credit") {
     orderMetadata.credit_status = "requested";
   }
@@ -218,7 +280,12 @@ export async function placeOrder(
 
   const { error: itemsErr } = await supabase
     .from("order_items")
-    .insert(orderItems.map((item) => ({ ...item, order_id: order.id })));
+    .insert(
+      orderItems.map(({ spec: _spec, ...item }) => ({
+        ...item,
+        order_id: order.id,
+      })),
+    );
   if (itemsErr) throw new Error(itemsErr.message);
 
   const { data: payment, error: payErr } = await supabase
@@ -230,6 +297,7 @@ export async function placeOrder(
       status: "awaiting_verification",
       amount: totals.grandTotal,
       paid_at: null,
+      metadata: { provider: "manual", provider_ref: null },
     })
     .select("id")
     .single();
@@ -291,6 +359,37 @@ export async function placeOrder(
 
   const bankAccounts = await getBankAccounts(supabase);
 
+  const { openWpStorefrontDeal } =
+    await import("@/services/wp-storefront-deal.service");
+  await openWpStorefrontDeal(supabase, {
+    orderId: order.id,
+    orderNumber: order.order_number,
+    userId,
+    customerName: input.recipientName.trim(),
+    phone: input.phone.trim(),
+    shippingAddress: {
+      line1: input.line1.trim(),
+      line2: input.line2?.trim() || null,
+      district: input.district?.trim() || null,
+      province: input.province?.trim() || null,
+      postalCode: input.postalCode?.trim() || null,
+    },
+    grandTotal: totals.grandTotal,
+    paid: isWalletPaid,
+    lines: orderItems.map((item) => ({
+      sku: item.sku,
+      name: item.product_name,
+      qty: item.qty,
+      unitPrice: item.unit_price,
+      lineTotal: item.line_total,
+      widthMm: item.spec?.widthMm,
+      heightMm: item.spec?.heightMm,
+      billableQty: item.spec?.billableQty,
+      priceTier: item.spec?.priceTier,
+      options: item.spec?.options,
+    })),
+  });
+
   return {
     orderId: order.id,
     orderNumber: order.order_number,
@@ -351,6 +450,9 @@ export async function placeOrderOnBehalf(
       );
     }
     unitPrice = unitPrice ?? 0;
+    if (!(unitPrice > 0)) {
+      throw new Error(`สินค้า ${item.productName} ยังไม่มีราคาขาย`);
+    }
     const lineTotal = Math.round(item.qty * unitPrice * 100) / 100;
     orderItems.push({
       product_id: item.productId,
@@ -423,6 +525,7 @@ export async function placeOrderOnBehalf(
       status: "awaiting_verification",
       amount: totals.grandTotal,
       paid_at: null,
+      metadata: { provider: "manual", provider_ref: null },
     })
     .select("id")
     .single();
@@ -464,6 +567,25 @@ export async function placeOrderOnBehalf(
   );
 
   const bankAccounts = await getBankAccounts(supabase);
+
+  const { openWpStorefrontDeal } =
+    await import("@/services/wp-storefront-deal.service");
+  await openWpStorefrontDeal(supabase, {
+    orderId: order.id,
+    orderNumber: order.order_number,
+    userId: input.customerUserId,
+    customerName: input.recipientName.trim(),
+    phone: input.phone.trim(),
+    grandTotal: totals.grandTotal,
+    paid: isPaid,
+    lines: orderItems.map((item) => ({
+      sku: item.sku,
+      name: item.product_name,
+      qty: item.qty,
+      unitPrice: item.unit_price,
+      lineTotal: item.line_total,
+    })),
+  });
 
   return {
     orderId: order.id,

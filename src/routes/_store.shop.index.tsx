@@ -9,6 +9,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { DealerGateDialog } from "@/components/shop/dealer-gate-dialog";
+import { ShopHome } from "@/components/shop/shop-home";
 import { ShopProductCard } from "@/components/shop/shop-product-card";
 import { InfiniteScrollSentinel } from "@/components/storefront/infinite-scroll-sentinel";
 import { ShopActiveFilters } from "@/components/storefront/shop/shop-active-filters";
@@ -25,7 +26,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useMemberProductPrices } from "@/hooks/use-member-product-prices";
 import { useShopInfiniteProducts } from "@/hooks/use-shop-infinite-products";
 import {
-  fetchCategories,
+  fetchHomeShelves,
   fetchPublicProducts,
   fetchShopFilterFacets,
 } from "@/lib/api.functions";
@@ -36,6 +37,7 @@ import {
   buildShopListOptions,
   clearAllFilters,
   countActiveFilters,
+  isShopLanding,
   type ShopSearchState,
 } from "@/lib/shop-search";
 import { siteConfig } from "@/lib/site-config";
@@ -63,9 +65,14 @@ const optionalBool = z
   .optional()
   .transform((val) => (val === true || val === "true" ? true : undefined));
 
+const asSearchString = z
+  .union([z.string(), z.number()])
+  .optional()
+  .transform((val) => (val == null || val === "" ? undefined : String(val)));
+
 const shopSearchSchema = z.object({
-  search: z.string().optional(),
-  category: z.string().optional(),
+  search: asSearchString,
+  category: asSearchString,
   sortBy: z.enum(["created_at", "name", "retail_price"]).optional(),
   sortDir: z.enum(["asc", "desc"]).optional(),
   minPrice: z.coerce.number().optional(),
@@ -76,21 +83,37 @@ const shopSearchSchema = z.object({
   style: commaArray,
   color: commaArray,
   material: commaArray,
+  browse: z.enum(["all"]).optional(),
 });
 
 export const Route = createFileRoute("/_store/shop/")({
   validateSearch: shopSearchSchema,
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const listOptions = buildShopListOptions(deps as ShopSearchState, 1);
-    const [products, categories, facets] = await Promise.all([
+    const search = deps as ShopSearchState;
+    const listOptions = buildShopListOptions(search, 1);
+    const landing = isShopLanding(search);
+    const [products, facets, shelves] = await Promise.all([
       fetchPublicProducts({ data: listOptions }) as Promise<
         ApiListResponse<ProductPublicDto>
       >,
-      fetchCategories() as Promise<CategoryDto[]>,
       fetchShopFilterFacets() as Promise<ShopFilterFacets>,
+      landing ? fetchHomeShelves() : Promise.resolve([]),
     ]);
-    return { products, categories, facets };
+    const categories: CategoryDto[] = facets.categories.map((category) => ({
+      id: category.slug,
+      slug: category.slug,
+      name: category.name,
+      description: null,
+      imageUrl: null,
+      sortOrder: category.count,
+    }));
+    return {
+      products,
+      categories,
+      facets,
+      shelves,
+    };
   },
   head: ({ match }) =>
     pageHead({
@@ -166,7 +189,7 @@ function CategoryNav({
     <div className="border-b border-border bg-surface/60">
       <nav
         aria-label="หมวดสินค้า"
-        className="no-scrollbar mx-auto max-w-7xl overflow-x-auto px-4 py-3 sm:px-6 lg:px-8"
+        className="no-scrollbar mx-auto max-w-7xl overflow-x-auto overscroll-x-contain px-4 py-3 sm:px-6 lg:px-8"
       >
         <ul className="flex min-w-max gap-2">
           {items.map((category) => {
@@ -264,7 +287,7 @@ function ShopMasthead({
               onClick={onOpenGate}
               className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline lg:justify-end"
             >
-              เปิดบัญชีตัวแทน
+              สมัครเป็นพาร์ทเนอร์
               <ArrowUpRight className="size-4" aria-hidden />
             </button>
           )}
@@ -276,7 +299,7 @@ function ShopMasthead({
 
 function ShopPage() {
   const search = Route.useSearch() as ShopSearchState;
-  const { products, categories, facets } = Route.useLoaderData();
+  const { products, categories, facets, shelves } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const isPending = useRouterState({ select: (s) => s.status === "pending" });
   const { isDealer } = useAuth();
@@ -305,6 +328,26 @@ function ShopPage() {
     void navigate({
       search: (prev) => ({ ...prev, ...patch, page: undefined }),
     });
+  }
+
+  if (isShopLanding(search)) {
+    return (
+      <>
+        <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+        </div>
+        <ShopHome
+          categories={facets.categories}
+          products={products.data}
+          shelves={shelves}
+          isDealer={isDealer}
+          onBrowseAll={() =>
+            void navigate({ search: { browse: "all" } })
+          }
+          onOpenGate={() => setGateOpen(true)}
+        />
+        <DealerGateDialog open={gateOpen} onOpenChange={setGateOpen} />
+      </>
+    );
   }
 
   return (
@@ -397,7 +440,7 @@ function ShopPage() {
                 />
               )
             ) : (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:gap-y-14 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-8 min-[480px]:gap-x-4 sm:gap-x-6 md:grid-cols-3 lg:gap-y-14 xl:grid-cols-4">
                 {items.map((product) => (
                   <ShopProductCard
                     key={product.id}

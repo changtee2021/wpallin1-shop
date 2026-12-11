@@ -6,42 +6,30 @@ import {
 } from "@tanstack/react-router";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Loader2,
-  LogIn,
   RefreshCw,
   Store,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { DealerRegisterBenefits } from "@/components/dealer/dealer-register-benefits";
 import { DealerRegisterSteps } from "@/components/dealer/dealer-register-steps";
 import { PageHeader } from "@/components/layout/page-header";
+import { BusinessContactForm } from "@/components/storefront/business-contact-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useDealerApplication } from "@/hooks/use-dealer-application";
 import {
-  DEALER_BUSINESS_TYPES,
   dealerApplicationStatusLabel,
   dealerBusinessTypeLabel,
 } from "@/lib/dealer.constants";
-import { submitDealerApplication } from "@/lib/api.functions";
-import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { COMMERCE_ENABLED } from "@/lib/features";
 import { noIndexHead } from "@/lib/seo";
 import { formatDate } from "@/lib/format";
@@ -57,67 +45,15 @@ export const Route = createFileRoute("/_store/dealer/register")({
   component: DealerRegisterPage,
 });
 
-type FormState = {
-  companyName: string;
-  taxId: string;
-  contactName: string;
-  contactPhone: string;
-  contactEmail: string;
-  businessType: string;
-  address: string;
-};
-
-function emptyForm(user?: {
-  user_metadata?: { full_name?: string };
-  email?: string | null;
-}): FormState {
-  return {
-    companyName: "",
-    taxId: "",
-    contactName: user?.user_metadata?.full_name ?? "",
-    contactPhone: "",
-    contactEmail: user?.email ?? "",
-    businessType: "",
-    address: "",
-  };
-}
-
 function DealerRegisterPage() {
-  const { session, user, isDealer, loading: authLoading } = useAuth();
+  const { user, isDealer, loading: authLoading } = useAuth();
   const {
     application,
     loading: loadingApp,
     error: loadError,
     setApplication,
   } = useDealerApplication(user?.id, isDealer);
-  const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState<FormState>(() =>
-    emptyForm(user ?? undefined),
-  );
-
-  useEffect(() => {
-    if (user) {
-      setForm((prev) => ({
-        ...prev,
-        contactName: prev.contactName || user.user_metadata?.full_name || "",
-        contactEmail: prev.contactEmail || user.email || "",
-      }));
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (application?.status === "rejected") {
-      setForm({
-        companyName: application.companyName,
-        taxId: application.taxId ?? "",
-        contactName: application.contactName ?? "",
-        contactPhone: application.contactPhone ?? "",
-        contactEmail: application.contactEmail ?? "",
-        businessType: application.businessType ?? "",
-        address: application.address ?? "",
-      });
-    }
-  }, [application]);
+  const [sent, setSent] = useState(false);
 
   async function refreshApplication() {
     if (!user?.id) return;
@@ -129,44 +65,20 @@ function DealerRegisterPage() {
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!user || !session) {
-      toast.error("กรุณาเข้าสู่ระบบก่อนสมัคร");
-      return;
-    }
-    if (!form.businessType) {
-      toast.error("กรุณาเลือกประเภทธุรกิจ");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await submitDealerApplication({
-        data: form,
-        ...authServerFnOptions(session),
-      });
-      await refreshApplication();
-      toast.success("ส่งใบสมัครแล้ว — รออนุมัติ");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ส่งไม่สำเร็จ");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   if (!authLoading && isDealer) {
     return <Navigate to="/dealer" />;
   }
 
-  const currentStep = !user
-    ? "account"
-    : application?.status === "pending"
+  const currentStep =
+    sent || application?.status === "pending"
       ? "review"
-      : "form";
+      : application?.status === "approved"
+        ? "account"
+        : "form";
 
   const pendingView = application?.status === "pending" ? application : null;
   const showForm =
-    Boolean(user) &&
+    !sent &&
     !isDealer &&
     !pendingView &&
     !(application?.status === "approved");
@@ -175,55 +87,64 @@ function DealerRegisterPage() {
     Boolean(user) && loadingApp && !application && !loadError;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
-      <PageHeader
-        title="สมัครตัวแทนจำหน่าย"
-        description="พาร์ทเนอร์ร้านค้า โครงการ นักออกแบบ และช่าง — สั่งตรงกับ WP ALL"
+    <div className="relative min-h-screen lg:min-h-0">
+      {/* Mobile app-style gradient header matching /login */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary/85 via-primary/25 to-transparent lg:hidden"
       />
+      <div className="relative z-10 mx-auto max-w-5xl px-4 pb-12 pt-6 sm:px-6 lg:py-12">
+        <div className="mb-6 lg:hidden">
+          <div className="mb-1 flex items-center">
+            <Link
+              to="/login"
+              aria-label="ย้อนกลับ"
+              className="inline-flex size-10 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+          </div>
+          <div className="mt-2 flex flex-col items-center text-center">
+            <div className="flex size-20 items-center justify-center rounded-[24px] border border-white/50 bg-white/80 p-3.5 shadow-lg shadow-primary/10 backdrop-blur-md">
+              <img
+                src="/brand/logo-color.png"
+                alt="WP ALL"
+                className="h-10 w-auto object-contain"
+              />
+            </div>
+            <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">
+              สมัครเป็นพาร์ทเนอร์
+            </h1>
+          </div>
+        </div>
+
+        <div className="hidden lg:block">
+          <PageHeader
+            title="สมัครเป็นพาร์ทเนอร์"
+            description="ใช้แบบฟอร์มเดียวกับหน้าติดต่อเรา กรอกข้อมูลร้านให้แอดมินเปิดบัญชีเวนเดอร์"
+          />
+        </div>
 
       <DealerRegisterSteps current={currentStep} />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0 space-y-6">
-          {!user && !authLoading ? (
-            <Card>
-              <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
-                <div className="rounded-full bg-primary/10 p-4 text-primary">
-                  <LogIn className="size-8" />
+          {sent ? (
+            <Card className="border-amber-200 bg-amber-50/50">
+              <CardContent className="space-y-3 p-6">
+                <div className="flex items-start gap-3">
+                  <Clock className="mt-0.5 size-6 text-amber-700" />
+                  <div className="space-y-1">
+                    <p className="font-semibold">ส่งใบสมัครแล้ว</p>
+                    <p className="text-sm text-muted-foreground">
+                      แอดมินจะเปิดบัญชีแล้วส่งรหัสให้ทางข้อมูลที่กรอกไว้
+                      ระหว่างนี้ยังดูสินค้าและใส่ตะกร้าได้
+                    </p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <p className="font-semibold">เข้าสู่ระบบก่อนสมัคร</p>
-                  <p className="text-sm text-muted-foreground">
-                    ต้องมีบัญชีสมาชิก WP ALL ก่อนส่งใบสมัครตัวแทน
-                  </p>
-                </div>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button asChild>
-                    <Link
-                      to="/login"
-                      search={{ redirect: "/dealer/register", tab: "login" }}
-                    >
-                      เข้าสู่ระบบ
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link
-                      to="/login"
-                      search={{ redirect: "/dealer/register", tab: "signup" }}
-                    >
-                      สมัครสมาชิก
-                    </Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {authLoading && !user ? (
-            <Card>
-              <CardContent className="flex items-center justify-center gap-2 p-10 text-muted-foreground">
-                <Loader2 className="size-5 animate-spin" />
-                กำลังตรวจสอบบัญชี...
+                <Button asChild variant="outline">
+                  <Link to="/shop">กลับไปดูสินค้า</Link>
+                </Button>
               </CardContent>
             </Card>
           ) : null}
@@ -344,129 +265,23 @@ function DealerRegisterPage() {
                   </div>
                 ) : (
                   <p className="mb-4 text-sm text-muted-foreground">
-                    กรอกข้อมูลร้านหรือบริษัทของคุณ —
-                    ทีมงานจะติดต่อกลับหลังตรวจสอบ
+                    ข้อมูลเดียวกับหน้าติดต่อเรา —
+                    ที่อยู่ ลักษณะธุรกิจ และเอกสารที่แอดมินใช้เปิดบัญชีเวนเดอร์
                   </p>
                 )}
 
-                <form
-                  className="space-y-4"
-                  onSubmit={(e) => void handleSubmit(e)}
-                >
-                  <div>
-                    <Label htmlFor="companyName">ชื่อบริษัท / ร้านค้า *</Label>
-                    <Input
-                      id="companyName"
-                      required
-                      value={form.companyName}
-                      onChange={(e) =>
-                        setForm({ ...form, companyName: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="taxId">เลขประจำตัวผู้เสียภาษี</Label>
-                    <Input
-                      id="taxId"
-                      value={form.taxId}
-                      onChange={(e) =>
-                        setForm({ ...form, taxId: e.target.value })
-                      }
-                      placeholder="13 หลัก (ถ้ามี)"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="businessType">ประเภทธุรกิจ *</Label>
-                    <Select
-                      value={form.businessType || undefined}
-                      onValueChange={(value) =>
-                        setForm({ ...form, businessType: value })
-                      }
-                    >
-                      <SelectTrigger id="businessType">
-                        <SelectValue placeholder="เลือกประเภทธุรกิจ" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {DEALER_BUSINESS_TYPES.map((type) => (
-                          <SelectItem key={type.value} value={type.value}>
-                            {type.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <Label htmlFor="contactName">ชื่อผู้ติดต่อ *</Label>
-                      <Input
-                        id="contactName"
-                        required
-                        value={form.contactName}
-                        onChange={(e) =>
-                          setForm({ ...form, contactName: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="contactPhone">เบอร์โทร *</Label>
-                      <Input
-                        id="contactPhone"
-                        required
-                        type="tel"
-                        value={form.contactPhone}
-                        onChange={(e) =>
-                          setForm({ ...form, contactPhone: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="contactEmail">อีเมล *</Label>
-                    <Input
-                      id="contactEmail"
-                      required
-                      type="email"
-                      value={form.contactEmail}
-                      onChange={(e) =>
-                        setForm({ ...form, contactEmail: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="address">ที่อยู่ / พื้นที่ให้บริการ</Label>
-                    <Textarea
-                      id="address"
-                      value={form.address}
-                      onChange={(e) =>
-                        setForm({ ...form, address: e.target.value })
-                      }
-                      placeholder="จังหวัด / อำเภอที่ต้องการขาย"
-                      rows={3}
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    disabled={submitting || !form.businessType}
-                    className="w-full bg-accent hover:bg-accent/90"
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        กำลังส่ง...
-                      </>
-                    ) : application?.status === "rejected" ? (
-                      "ส่งใบสมัครใหม่"
-                    ) : (
-                      "ส่งใบสมัครตัวแทน"
-                    )}
-                  </Button>
-                </form>
+                <BusinessContactForm
+                  initialTopic="dealer"
+                  lockTopic
+                  onSubmitted={() => setSent(true)}
+                />
               </CardContent>
             </Card>
           ) : null}
         </div>
 
         <DealerRegisterBenefits />
+      </div>
       </div>
     </div>
   );

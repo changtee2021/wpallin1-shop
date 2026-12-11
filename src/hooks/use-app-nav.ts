@@ -2,11 +2,11 @@ import { useLocation, useMatchRoute } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import {
   FileText,
-  Home,
   LayoutDashboard,
   MoreHorizontal,
   Package,
   ShoppingBag,
+  SwatchBook,
   ShoppingCart,
   Store,
   User,
@@ -60,6 +60,7 @@ export function useAppNavItems(cartCount = 0): AppNavItem[] {
         to: "/shop",
         label: "สินค้า",
         icon: Store,
+        search: {},
       },
       {
         id: "more",
@@ -131,13 +132,19 @@ export function useAppNavItems(cartCount = 0): AppNavItem[] {
 
   return [
     {
-      id: "home",
-      to: "/",
-      label: "หน้าแรก",
-      icon: Home,
+      id: "shop",
+      to: "/shop",
+      label: "ร้าน",
+      icon: Store,
       exact: true,
+      search: {},
     },
-    { id: "products", to: "/shop", label: "สินค้า", icon: Store },
+    {
+      id: "custom",
+      to: "/shop/custom",
+      label: "Custom",
+      icon: SwatchBook,
+    },
     {
       id: "order",
       to: "/order",
@@ -162,7 +169,10 @@ export function useAppNavItems(cartCount = 0): AppNavItem[] {
 }
 
 export function useAppNavActive(item: AppNavItem): boolean {
+  const { pathname } = useLocation();
   const matchRoute = useMatchRoute();
+  if (item.id === "shop") return pathname === "/shop";
+  if (item.id === "custom") return pathname === "/shop/custom" || pathname.startsWith("/shop/custom/");
   if (item.isMore) return false;
   if (item.isAccountMenu) {
     return !!matchRoute({ to: "/account", fuzzy: true });

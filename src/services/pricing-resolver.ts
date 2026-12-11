@@ -25,7 +25,19 @@ export async function getProductPricingRow(
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (!data) return null;
+  if (!data) {
+    const { getProductById } = await import("@/services/catalog.service");
+    const catalogProduct = await getProductById(supabase, productId);
+    if (!catalogProduct) return null;
+    return {
+      id: catalogProduct.id,
+      retailPrice: Number(catalogProduct.retailPrice ?? 0),
+      dealerPrice: Number(catalogProduct.dealerPrice ?? catalogProduct.retailPrice ?? 0),
+      moq: Number(catalogProduct.moq ?? 1),
+      orderStep: 1,
+      packSize: Number(catalogProduct.packSize ?? 1),
+    };
+  }
 
   return {
     id: data.id,

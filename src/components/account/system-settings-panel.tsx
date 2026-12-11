@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import { Bell, ExternalLink, Loader2, Shield } from "lucide-react";
+import { Loader2, LogOut, Shield } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -15,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { LOCALE_OPTIONS, type Locale, type useT } from "@/i18n";
 
@@ -75,11 +73,11 @@ export function SystemSettingsPanel({
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">ทั่วไป</CardTitle>
+          <CardTitle className="text-base">ภาษา / Language</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid max-w-xs gap-2">
-            <Label>ภาษา / Language</Label>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="grid w-full max-w-xs gap-2">
+            <Label>ภาษาที่แสดงผล</Label>
             <Select
               value={locale}
               onValueChange={(v) => setLocale(v as Locale)}
@@ -98,24 +96,7 @@ export function SystemSettingsPanel({
           </div>
           <Button onClick={onSaveSettings} disabled={savingProfile}>
             {savingProfile && <Loader2 className="mr-2 size-4 animate-spin" />}
-            บันทึกการตั้งค่า
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Bell className="size-4" />
-            การแจ้งเตือน
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-3 text-sm text-muted-foreground">
-            ดูประวัติแจ้งเตือนออเดอร์ การชำระเงิน และกิจกรรมบัญชี
-          </p>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/account/notifications">เปิดศูนย์แจ้งเตือน</Link>
+            บันทึกภาษา
           </Button>
         </CardContent>
       </Card>
@@ -124,20 +105,16 @@ export function SystemSettingsPanel({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="size-4" />
-            ความปลอดภัย
+            เปลี่ยนรหัสผ่าน
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid max-w-md gap-2">
-            <Label>อีเมลที่ใช้ล็อกอิน</Label>
-            <Input value={email ?? ""} disabled />
-          </div>
+        <CardContent>
           <form
             onSubmit={(e) => void handleChangePassword(e)}
             className="grid max-w-md gap-4"
           >
             <div className="grid gap-2">
-              <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
+              <Label htmlFor="new-password">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</Label>
               <Input
                 id="new-password"
                 type="password"
@@ -158,72 +135,39 @@ export function SystemSettingsPanel({
                 minLength={8}
               />
             </div>
-            <Button type="submit" variant="outline" disabled={changingPassword}>
-              {changingPassword && (
-                <Loader2 className="mr-2 size-4 animate-spin" />
-              )}
-              เปลี่ยนรหัสผ่าน
-            </Button>
+            <div>
+              <Button type="submit" variant="outline" disabled={changingPassword}>
+                {changingPassword && (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                )}
+                เปลี่ยนรหัสผ่าน
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">ความเป็นส่วนตัว</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-start gap-2">
-          <Button variant="link" className="h-auto p-0" asChild>
-            <Link to="/terms" className="inline-flex items-center gap-1">
-              {t("footer.terms")}
-              <ExternalLink className="size-3.5" />
-            </Link>
-          </Button>
-          <Button variant="link" className="h-auto p-0" asChild>
-            <Link to="/privacy" className="inline-flex items-center gap-1">
-              {t("footer.privacy")}
-              <ExternalLink className="size-3.5" />
-            </Link>
-          </Button>
-          <Button variant="link" className="h-auto p-0" asChild>
-            <Link to="/cookies" className="inline-flex items-center gap-1">
-              {t("footer.cookies")}
-              <ExternalLink className="size-3.5" />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">เกี่ยวกับ</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            เวอร์ชันแอป:{" "}
-            <span className="font-mono text-foreground">
-              {import.meta.env.VITE_APP_VERSION ?? "dev"}
-            </span>
-          </p>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/contact">ติดต่อทีมงาน</Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <Separator />
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
           <div>
-            <p className="mb-2 text-sm text-muted-foreground">
-              ออกจากระบบจากอุปกรณ์นี้
+            <p className="text-sm font-medium">ออกจากระบบ</p>
+            <p className="text-xs text-muted-foreground">
+              ออกจากระบบบนอุปกรณ์นี้ ({email ?? "-"})
             </p>
-            <Button variant="outline" onClick={requestSignOut}>
-              {t("nav.logout")}
-            </Button>
           </div>
+          <Button variant="outline" onClick={requestSignOut}>
+            <LogOut className="mr-2 size-4" />
+            {t("nav.logout")}
+          </Button>
         </CardContent>
       </Card>
+
+      <p className="text-right text-xs text-muted-foreground">
+        เวอร์ชัน{" "}
+        <span className="font-mono">
+          {import.meta.env.VITE_APP_VERSION ?? "dev"}
+        </span>
+      </p>
       <SignOutDialog />
     </div>
   );

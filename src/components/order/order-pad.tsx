@@ -677,7 +677,8 @@ export function OrderPad({
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="size-9"
+                      className="size-11"
+                      aria-label="ลดจำนวน"
                       onClick={() => updateQty(line.productId, -1)}
                       disabled={line.qty <= line.moq}
                     >
@@ -693,14 +694,15 @@ export function OrderPad({
                           Number.parseInt(e.target.value, 10) || line.moq,
                         )
                       }
-                      className="h-9 w-14 px-1 text-center text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="h-11 w-14 px-1 text-center text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       aria-label={t("order.qty")}
                     />
                     <Button
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="size-9"
+                      className="size-11"
+                      aria-label="เพิ่มจำนวน"
                       onClick={() => updateQty(line.productId, 1)}
                     >
                       <Plus className="size-4" />
@@ -714,7 +716,8 @@ export function OrderPad({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-8 text-muted-foreground"
+                      className="size-11 text-muted-foreground"
+                      aria-label="ลบรายการ"
                       onClick={() => removeLine(line.productId)}
                     >
                       <Trash2 className="size-4" />
@@ -750,7 +753,7 @@ export function OrderPad({
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="พิมพ์ SKU หรือชื่อสินค้า..."
-                      className="pl-9"
+                      className="min-h-11 pl-9"
                       autoComplete="off"
                     />
                     {suggestions.length > 0 && query.length >= 2 ? (
@@ -759,7 +762,7 @@ export function OrderPad({
                           <li key={s.id}>
                             <button
                               type="button"
-                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                              className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
                               onClick={() =>
                                 addProduct(
                                   s,

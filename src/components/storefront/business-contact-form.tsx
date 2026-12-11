@@ -37,7 +37,6 @@ import { useOptionalAuth } from "@/hooks/use-auth";
 import { useT, type Locale } from "@/i18n";
 import { submitContactForm } from "@/lib/api.functions";
 import { bi, type Bi } from "@/lib/bi";
-import { COMMERCE_ENABLED } from "@/lib/features";
 import { siteConfig } from "@/lib/site-config";
 import {
   CONTACT_FORM_TOPICS,
@@ -83,11 +82,16 @@ type BusinessContactFormProps = {
   initialTopic?: ContactTopic;
   /** Catalogue slug from `/contact?product=` — pre-selects the product of interest. */
   initialProduct?: string;
+  /** Partner signup uses this form as-is, without the topic switcher. */
+  lockTopic?: boolean;
+  onSubmitted?: () => void;
 };
 
 export function BusinessContactForm({
   initialTopic,
   initialProduct,
+  lockTopic = false,
+  onSubmitted,
 }: BusinessContactFormProps) {
   const { locale } = useT();
   const pick = (value: Bi) => bi(locale, value);
@@ -619,6 +623,7 @@ export function BusinessContactForm({
       );
       setReference(shortRef);
       setSubmitted(true);
+      onSubmitted?.();
     } catch (err) {
       const message =
         err instanceof Error
@@ -690,10 +695,15 @@ export function BusinessContactForm({
                   en: "This is not a confirmed booking yet. The sales team will call back within 1 business day to confirm the date and time.",
                 })
               : isDealer
-                ? bi(locale, {
-                    th: "ระหว่างรอ เปิดดูแคตตาล็อกมู่ลี่ไม้ 2026 ออนไลน์ได้ก่อน",
-                    en: "While you wait, you can read the Wooden Blinds Catalog 2026 online.",
-                  })
+                ? lockTopic
+                  ? bi(locale, {
+                      th: "แอดมินจะเปิดบัญชีเวนเดอร์จากข้อมูลนี้ ระหว่างรอ ยังดูสินค้าและใส่ตะกร้าได้",
+                      en: "An admin will open the vendor account from this form. You can keep browsing and adding to the cart.",
+                    })
+                  : bi(locale, {
+                      th: "ระหว่างรอ เปิดดูแคตตาล็อกมู่ลี่ไม้ 2026 ออนไลน์ได้ก่อน",
+                      en: "While you wait, you can read the Wooden Blinds Catalog 2026 online.",
+                    })
                 : bi(locale, {
                     th: "ทีมขาย WP ALL จะติดต่อกลับทางโทร อีเมล หรือ LINE",
                     en: "The WP ALL sales team will get back to you by phone, email, or LINE.",
@@ -791,6 +801,7 @@ export function BusinessContactForm({
         />
       </div>
 
+      {lockTopic ? null : (
       <fieldset>
         <legend className="text-sm font-semibold">
           {bi(locale, { th: "เรื่องที่ติดต่อ", en: "What can we help with?" })}
@@ -848,6 +859,7 @@ export function BusinessContactForm({
         ) : null}
         <FieldError className="mt-2">{errors.inquiryType}</FieldError>
       </fieldset>
+      )}
 
       <section className="space-y-4">
         <SectionTitle icon={UserRound}>
@@ -1344,24 +1356,6 @@ export function BusinessContactForm({
           <FieldError>{errors.message}</FieldError>
         </div>
       )}
-
-      {inquiryType === "dealer" && COMMERCE_ENABLED ? (
-        <p className="rounded-xl bg-muted/70 px-3 py-2.5 text-sm text-muted-foreground">
-          {bi(locale, {
-            th: "อยากสมัครตัวแทนเต็มรูปแบบ?",
-            en: "Want a full dealer account?",
-          })}{" "}
-          <Link
-            to="/dealer/register"
-            className="font-semibold text-primary underline"
-          >
-            {bi(locale, {
-              th: "ไปที่ฟอร์มสมัครตัวแทน",
-              en: "Go to dealer registration",
-            })}
-          </Link>
-        </p>
-      ) : null}
 
       <label className="flex min-h-11 items-start gap-3 text-sm leading-relaxed">
         <input

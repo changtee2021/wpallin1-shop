@@ -14,6 +14,7 @@ export type TranslationKey =
   | "nav.inspiration"
   | "nav.dealerRegister"
   | "nav.about"
+  | "nav.store"
   | "nav.contact"
   | "nav.login"
   | "nav.signup"

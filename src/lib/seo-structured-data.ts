@@ -69,9 +69,7 @@ export function buildOrganizationJsonLd(): Record<string, unknown> {
         url: siteUrl,
         logo: {
           "@type": "ImageObject",
-          url: absoluteUrl("/icon-512.png"),
-          width: 512,
-          height: 512,
+          url: absoluteUrl("/brand/logo-color.png"),
         },
         slogan: siteConfig.slogan,
         email: siteConfig.emailTo,

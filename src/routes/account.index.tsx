@@ -95,8 +95,20 @@ const emptyTax = {
 function AccountPage() {
   const { t } = useT();
   const { setLocale: applyLocale } = useLocaleControl();
-  const { session, signOut, loading: authLoading } = useAuth();
-  const { tab, section } = Route.useSearch();
+  const {
+    session,
+    signOut,
+    loading: authLoading,
+    isDealer,
+    isAdmin,
+  } = useAuth();
+  const { tab, section: requestedSection } = Route.useSearch();
+  const isPartnerAccount = isDealer || isAdmin;
+  // Retail customers have no finance tab; fall back to personal info.
+  const section =
+    requestedSection === "finance" && !isPartnerAccount
+      ? "personal"
+      : requestedSection;
 
   const [profile, setProfile] = useState<AccountProfileDto | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -179,12 +191,14 @@ function AccountPage() {
   }, [authOpts]);
 
   const loadDashboard = useCallback(async () => {
-    const [orders, creditSummary] = await Promise.all([
+    const [orders, creditSummary, savedAddresses] = await Promise.all([
       fetchMyOrders(authOpts),
       fetchCreditSummary(authOpts).catch(() => null),
+      fetchAccountAddresses(authOpts).catch(() => []),
     ]);
     setRecentOrders(orders);
     setCreditAccount(creditSummary?.account ?? null);
+    setAddresses(savedAddresses);
   }, [authOpts]);
 
   const loadAddresses = useCallback(async () => {
@@ -519,11 +533,6 @@ function AccountPage() {
             ? settingsSectionTitles[section]
             : t("account.dashboard")
         }
-        description={
-          tab === "settings"
-            ? "จัดการข้อมูลส่วนตัว การเงิน ที่อยู่ และระบบ"
-            : "ภาพรวมบัญชีและกิจกรรมล่าสุดของคุณ"
-        }
       />
 
       {tab === "dashboard" ? (
@@ -531,11 +540,14 @@ function AccountPage() {
           profile={profile}
           creditAccount={creditAccount}
           recentOrders={recentOrders}
+          addressCount={addresses.length}
           loading={dashboardLoading}
         />
       ) : (
         <AccountSettingsSections
           section={section}
+          isPartnerAccount={isPartnerAccount}
+          isDealer={isDealer}
           loading={
             settingsLoading &&
             (section === "finance" || section === "address-tax")

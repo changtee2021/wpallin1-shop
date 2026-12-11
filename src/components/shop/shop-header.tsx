@@ -1,12 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowUpRight, ShoppingCart } from "lucide-react";
+import { ArrowUpRight, LayoutGrid, ShoppingCart, SwatchBook } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AccountMenuButton } from "@/components/account/account-menu-button";
-import { ArrowFillButton } from "@/components/brand/arrow-fill-link";
+import { ArrowFillLink } from "@/components/brand/arrow-fill-link";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { DealerGateDialog } from "@/components/shop/dealer-gate-dialog";
-import { ShopSearchForm } from "@/components/shop/shop-search-form";
+import { ShopSearchDialog } from "@/components/shop/shop-search-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -17,6 +16,15 @@ import { cn } from "@/lib/utils";
 
 const iconButtonClass =
   "size-11 rounded-full text-white hover:bg-white/10 hover:text-white";
+
+function useShopServiceWorker() {
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      // The install menu still works when registration is blocked.
+    });
+  }, []);
+}
 
 function useScrolledPast(offset: number) {
   const [scrolled, setScrolled] = useState(false);
@@ -44,15 +52,22 @@ function DealerCodeTag() {
 }
 
 export function ShopHeader() {
+  useShopServiceWorker();
   const { user, isDealer, loading } = useAuth();
   const { cart } = useCart();
   const returnTo = useLocation({ select: (location) => location.href });
+  const onCustomShop = useLocation({
+    select: (location) => location.pathname.startsWith("/shop/custom"),
+  });
+  const onAllProducts = useLocation({
+    select: (location) =>
+      location.pathname === "/shop" && location.searchStr.includes("browse=all"),
+  });
   const floating = useScrolledPast(24);
-  const [gateOpen, setGateOpen] = useState(false);
 
   return (
     <>
-      <div aria-hidden className="h-[7.5rem] md:h-16 lg:h-[72px]" />
+      <div aria-hidden className="h-16 lg:h-[72px]" />
       <header
         className={cn(
           "fixed inset-x-0 top-0 z-40 text-white transition-[padding] duration-500 ease-out",
@@ -77,6 +92,7 @@ export function ShopHeader() {
           >
             <Link
               to="/shop"
+              search={{}}
               className="flex shrink-0 items-center gap-3"
               aria-label="WP ALL Shop — หน้าแรก"
             >
@@ -85,12 +101,7 @@ export function ShopHeader() {
                 alt="WP ALL"
                 className="h-9 w-auto object-contain mix-blend-screen lg:h-10"
               />
-              <span className="brand-kicker border-l border-white/25 pl-3 text-white/80">
-                Shop
-              </span>
             </Link>
-
-            <ShopSearchForm className="hidden max-w-xl min-w-0 flex-1 md:flex" />
 
             <div className="ml-auto flex items-center gap-1">
               <a
@@ -104,10 +115,46 @@ export function ShopHeader() {
               {user ? (
                 <NotificationBell triggerClassName={iconButtonClass} />
               ) : null}
+              <ShopSearchDialog />
+              <Link
+                to="/shop"
+                search={{ browse: "all" }}
+                aria-label="สินค้าทั้งหมด"
+                aria-current={onAllProducts ? "page" : undefined}
+                className={cn(
+                  "group h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15",
+                  user ? "hidden lg:inline-flex" : "inline-flex",
+                  onAllProducts ? "bg-white/15" : "text-white/90",
+                )}
+              >
+                <LayoutGrid className="size-5 shrink-0" aria-hidden />
+                <span className="pointer-events-none hidden max-w-0 translate-x-1 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,margin,opacity,transform] duration-300 ease-out lg:inline-block lg:group-hover:ml-1.5 lg:group-hover:max-w-28 lg:group-hover:translate-x-0 lg:group-hover:opacity-100 lg:group-focus-visible:ml-1.5 lg:group-focus-visible:max-w-28 lg:group-focus-visible:translate-x-0 lg:group-focus-visible:opacity-100">
+                  สินค้าทั้งหมด
+                </span>
+              </Link>
+              <Link
+                to="/shop/custom"
+                aria-label="Custom"
+                aria-current={onCustomShop ? "page" : undefined}
+                className={cn(
+                  "group h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15",
+                  user ? "hidden lg:inline-flex" : "inline-flex",
+                  onCustomShop ? "bg-white/15" : "text-white/90",
+                )}
+              >
+                <SwatchBook className="size-5 shrink-0" aria-hidden />
+                <span className="pointer-events-none hidden max-w-0 translate-x-1 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,margin,opacity,transform] duration-300 ease-out lg:inline-block lg:group-hover:ml-1.5 lg:group-hover:max-w-20 lg:group-hover:translate-x-0 lg:group-hover:opacity-100 lg:group-focus-visible:ml-1.5 lg:group-focus-visible:max-w-20 lg:group-focus-visible:translate-x-0 lg:group-focus-visible:opacity-100">
+                  Custom
+                </span>
+              </Link>
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn("relative", iconButtonClass)}
+                className={cn(
+                  "relative",
+                  iconButtonClass,
+                  user && "hidden lg:inline-flex",
+                )}
                 asChild
               >
                 <Link to="/cart" aria-label="ตะกร้าสินค้า">
@@ -120,31 +167,29 @@ export function ShopHeader() {
                 </Link>
               </Button>
               {user ? (
-                <AccountMenuButton />
+                <div className="hidden lg:block">
+                  <AccountMenuButton />
+                </div>
               ) : (
                 <Link
                   to="/login"
                   search={{ tab: "login", redirect: returnTo }}
-                  className="inline-flex min-h-11 items-center whitespace-nowrap px-3 text-[15px] text-white/85 transition-colors hover:text-white"
+                  className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-sm text-white/85 transition-colors hover:text-white min-[400px]:px-3 min-[400px]:text-[15px]"
                 >
-                  เข้าสู่ระบบ
+                  Log in
                 </Link>
               )}
               {!loading && !isDealer ? (
-                <span className="ml-1 hidden lg:block">
-                  <ArrowFillButton onClick={() => setGateOpen(true)}>
-                    เปิดบัญชีตัวแทน
-                  </ArrowFillButton>
+                <span className="ml-1 hidden lg:inline-flex">
+                  <ArrowFillLink to="/dealer/register">
+                    สมัครเป็นพาร์ทเนอร์
+                  </ArrowFillLink>
                 </span>
               ) : null}
             </div>
           </div>
-          <div className="px-4 pb-3 md:hidden">
-            <ShopSearchForm />
-          </div>
         </div>
       </header>
-      <DealerGateDialog open={gateOpen} onOpenChange={setGateOpen} />
     </>
   );
 }

@@ -28,6 +28,8 @@ type AuthState = {
     email: string,
     password: string,
     fullName: string,
+    phone?: string,
+    companyName?: string,
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -120,7 +122,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = useCallback(
-    async (email: string, password: string, fullName: string) => {
+    async (
+      email: string,
+      password: string,
+      fullName: string,
+      phone?: string,
+      companyName?: string,
+    ) => {
       const redirectTo = APP_PUBLIC_URL
         ? `${APP_PUBLIC_URL}/auth/callback`
         : undefined;
@@ -129,7 +137,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           emailRedirectTo: redirectTo,
-          data: { full_name: fullName },
+          data: {
+            full_name: fullName,
+            ...(phone ? { phone } : {}),
+            ...(companyName ? { company_name: companyName } : {}),
+          },
         },
       });
       if (error) throw new Error(error.message);
@@ -151,9 +163,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
-    const redirectTo = APP_PUBLIC_URL
-      ? `${APP_PUBLIC_URL}/auth/callback`
-      : undefined;
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : APP_PUBLIC_URL;
+    const redirectTo = origin ? `${origin}/auth/callback` : undefined;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo },

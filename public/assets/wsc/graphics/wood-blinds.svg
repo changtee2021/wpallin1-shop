@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <rect x="26" y="18" width="108" height="12" rx="3" fill="#8A6240"/>
+  <rect x="30" y="36" width="100" height="9" rx="1.5" fill="#E4C49A"/>
+  <rect x="30" y="50" width="100" height="9" rx="1.5" fill="#D7B184"/>
+  <rect x="30" y="64" width="100" height="9" rx="1.5" fill="#C99668"/>
+  <rect x="30" y="78" width="100" height="9" rx="1.5" fill="#E4C49A"/>
+  <rect x="30" y="92" width="100" height="9" rx="1.5" fill="#D7B184"/>
+  <rect x="30" y="106" width="100" height="9" rx="1.5" fill="#C99668"/>
+  <rect x="30" y="120" width="100" height="10" rx="1.5" fill="#B88352"/>
+  <path d="M46 30v104" stroke="#F6EDE1" stroke-width="3"/>
+  <path d="M114 30v104" stroke="#F6EDE1" stroke-width="3"/>
+  <line x1="136" y1="28" x2="136" y2="132" stroke="#8A6240" stroke-width="1.6"/>
+  <g fill="#8A6240">
+    <circle cx="136" cy="34" r="3.4"/>
+    <circle cx="136" cy="43" r="3.4"/>
+    <circle cx="136" cy="52" r="3.4"/>
+    <circle cx="136" cy="61" r="3.4"/>
+    <circle cx="136" cy="70" r="3.4"/>
+    <circle cx="136" cy="79" r="3.4"/>
+    <circle cx="136" cy="88" r="3.4"/>
+    <circle cx="136" cy="97" r="3.4"/>
+    <circle cx="136" cy="106" r="3.4"/>
+    <circle cx="136" cy="115" r="3.4"/>
+    <circle cx="136" cy="124" r="3.4"/>
+  </g>
+</svg>

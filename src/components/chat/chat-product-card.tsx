@@ -56,8 +56,8 @@ function ChatProductCardItem({ product }: { product: ChatProductCardPayload }) {
   return (
     <div className="overflow-hidden rounded-xl border bg-background text-foreground shadow-sm">
       <Link
-        to="/products/$slug"
-        params={{ slug: product.slug }}
+        to="/shop/$slug"
+        params={{ slug: product.slug.replace(/^erp-/, "") }}
         className="flex items-center gap-2.5 p-2 transition-colors hover:bg-muted/40"
       >
         {product.imageUrl ? (
@@ -74,10 +74,15 @@ function ChatProductCardItem({ product }: { product: ChatProductCardPayload }) {
             {product.name}
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
-            <span className="text-sm font-bold text-primary">
-              {formatPrice(product.price)}
-            </span>
+            {product.price > 0 ? (
+              <span className="text-sm font-bold text-primary">
+                {formatPrice(product.price)}
+              </span>
+            ) : (
+              <span className="text-xs text-muted-foreground">สอบถามราคา</span>
+            )}
             {product.compareAtPrice &&
+            product.price > 0 &&
             product.compareAtPrice > product.price ? (
               <span className="text-[10px] text-muted-foreground line-through">
                 {formatPrice(product.compareAtPrice)}

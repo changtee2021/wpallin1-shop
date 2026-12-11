@@ -18,6 +18,13 @@ import type {
   ShopFilterFacets,
 } from "@/types/api/products";
 import { COMMERCE_ENABLED } from "@/lib/features";
+import {
+  findMasterProduct,
+  listMasterProducts,
+  loadMasterProductById,
+  masterFacets,
+  withMasterOptions,
+} from "@/services/master-catalog.service";
 import { listProductOptionGroups } from "@/services/product-options.service";
 
 type ProductRow = {
@@ -195,6 +202,8 @@ export async function listPublicProducts(
   supabase: SupabaseClient,
   query: ProductListQuery = {},
 ): Promise<ApiListResponse<ProductPublicDto>> {
+  const masterList = await listMasterProducts(query);
+  if (masterList) return masterList;
   const normalized = normalizeProductListQuery(query);
   const categories = await loadCategoryMap(supabase);
 
@@ -255,6 +264,10 @@ export async function getProductBySlug(
   supabase: SupabaseClient,
   slug: string,
 ): Promise<ProductPublicDto | null> {
+  const master =
+    (await findMasterProduct(slug)) ??
+    (slug.startsWith("erp-") ? await findMasterProduct(slug.slice(4)) : null);
+  if (master) return withMasterOptions(master);
   const categories = await loadCategoryMap(supabase);
   const { data, error } = await supabase
     .from("products_public")
@@ -273,6 +286,10 @@ export async function getProductById(
   supabase: SupabaseClient,
   productId: string,
 ): Promise<ProductPublicDto | null> {
+  const master = await findMasterProduct(productId);
+  if (master) return withMasterOptions(master);
+  const direct = await loadMasterProductById(productId);
+  if (direct) return withMasterOptions(direct);
   const categories = await loadCategoryMap(supabase);
   const { data, error } = await supabase
     .from("products_public")
@@ -336,6 +353,8 @@ function countAttributeValues(
 export async function getShopFilterFacets(
   supabase: SupabaseClient,
 ): Promise<ShopFilterFacets> {
+  const master = await masterFacets();
+  if (master) return master;
   const categories = await loadCategoryMap(supabase);
   const { data, error } = await supabase
     .from("products_public")

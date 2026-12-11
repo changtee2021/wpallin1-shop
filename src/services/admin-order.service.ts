@@ -249,23 +249,19 @@ export async function verifyPaymentSlip(
   await supabase
     .from("payments")
     .update({
-      status: "paid",
       verified_by: adminUserId,
       verified_at: now,
-      paid_at: now,
     })
     .eq("id", paymentId);
 
-  await supabase
-    .from("orders")
-    .update({ status: "paid", payment_status: "paid" })
-    .eq("id", orderId);
+  const { markOrderPaid } = await import("@/services/checkout.service");
+  await markOrderPaid(supabase, orderId, paymentId);
 
   await appendStatusHistory(
     supabase,
     orderId,
     "paid",
-    "Admin verified payment slip",
+    "แอดมินตรวจสอบสลิปแล้ว",
   );
 
   await decrementStockForPaidOrder(supabase, orderId);
@@ -324,6 +320,16 @@ export async function rejectPaymentSlip(
   }
 }
 
+export const ALLOWED_NEXT_ORDER_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  pending_payment: ["awaiting_payment_verification", "cancelled"],
+  awaiting_payment_verification: ["paid", "pending_payment", "cancelled"],
+  paid: ["confirmed", "cancelled"],
+  confirmed: ["shipped", "cancelled"],
+  shipped: ["completed"],
+  completed: [],
+  cancelled: [],
+};
+
 export async function updateOrderStatus(
   supabase: SupabaseClient,
   orderId: string,
@@ -332,9 +338,19 @@ export async function updateOrderStatus(
 ): Promise<void> {
   const { data: order } = await supabase
     .from("orders")
-    .select("user_id, order_number")
+    .select("user_id, order_number, status")
     .eq("id", orderId)
     .single();
+
+  const currentStatus = order?.status as OrderStatus | undefined;
+  if (currentStatus && currentStatus !== status) {
+    const allowed = ALLOWED_NEXT_ORDER_STATUSES[currentStatus] ?? [];
+    if (!allowed.includes(status)) {
+      throw new Error(
+        `ไม่สามารถเปลี่ยนสถานะจาก ${currentStatus} เป็น ${status} ได้`,
+      );
+    }
+  }
 
   await supabase.from("orders").update({ status }).eq("id", orderId);
   await appendStatusHistory(supabase, orderId, status, note);
@@ -347,4 +363,29 @@ export async function updateOrderStatus(
       status,
     });
   }
+}
+
+export async function updateOrderFulfillment(
+  supabase: SupabaseClient,
+  orderId: string,
+  input: {
+    fulfillment: "pickup" | "own_fleet" | "carrier";
+    carrierName?: string | null;
+    trackingNumber?: string | null;
+    driverName?: string | null;
+    driverPhone?: string | null;
+  },
+): Promise<void> {
+  const { error } = await supabase
+    .from("orders")
+    .update({
+      fulfillment: input.fulfillment,
+      carrier_name: input.carrierName?.trim() || null,
+      tracking_number: input.trackingNumber?.trim() || null,
+      driver_name: input.driverName?.trim() || null,
+      driver_phone: input.driverPhone?.trim() || null,
+    })
+    .eq("id", orderId);
+
+  if (error) throw new Error(error.message);
 }

@@ -3,6 +3,8 @@ export type ProductOptionChoiceDto = {
   label: string;
   priceDelta: number;
   imageUrl?: string;
+  /** Master option id, used to apply Smart Match. */
+  id?: string;
 };
 
 export type ProductOptionGroupDto = {
@@ -91,6 +93,8 @@ export function buildOptionSnapshot(
     if (choice) {
       optionLabels[group.groupKey] = choice.label;
       priceDelta += choice.priceDelta;
+    } else {
+      optionLabels[group.groupKey] = choiceKey;
     }
   }
 

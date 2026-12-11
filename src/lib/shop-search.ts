@@ -15,6 +15,8 @@ export type ShopSearchState = {
   style?: string[];
   color?: string[];
   material?: string[];
+  /** `all` keeps the full catalog. An empty shop URL is the landing page. */
+  browse?: "all";
 };
 
 export const SHOP_SORT_OPTIONS = [
@@ -54,7 +56,12 @@ export function shopFilterKey(search: ShopSearchState): string {
     style: search.style,
     color: search.color,
     material: search.material,
+    browse: search.browse,
   });
+}
+
+export function isShopLanding(search: ShopSearchState) {
+  return search.browse !== "all" && countActiveFilters(search) === 0;
 }
 
 export function buildShopListOptions(
@@ -77,6 +84,7 @@ export function buildShopListOptions(
     material: search.material,
     sortBy: search.sortBy ?? "created_at",
     sortDir: search.sortDir ?? "desc",
+    groupVariants: true,
   };
 }
 
@@ -216,6 +224,7 @@ export function clearAllFilters(): Partial<ShopSearchState> {
     style: undefined,
     color: undefined,
     material: undefined,
+    browse: undefined,
     page: 1,
   };
 }

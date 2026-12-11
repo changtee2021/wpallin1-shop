@@ -1,6 +1,10 @@
 import { FileText, Download } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
+import {
+  ChatPageLink,
+  linkifyChatBody,
+} from "@/components/chat/chat-page-links";
 import { ChatProductCardRow } from "@/components/chat/chat-product-card";
 import { ChatQuotationCard } from "@/components/chat/chat-quotation-card";
 import type { ChatMessageMetadata } from "@/lib/chat.types";
@@ -10,6 +14,7 @@ type Props = {
   body: string;
   metadata: ChatMessageMetadata;
   isVisitor: boolean;
+  highlight?: string;
   onQuotationResponded?: () => void;
 };
 
@@ -23,6 +28,7 @@ export function ChatMessageContent({
   body,
   metadata,
   isVisitor,
+  highlight,
   onQuotationResponded,
 }: Props) {
   const [lightbox, setLightbox] = useState<string | null>(null);
@@ -37,7 +43,11 @@ export function ChatMessageContent({
 
   return (
     <>
-      {showBody ? <p className="whitespace-pre-wrap">{body}</p> : null}
+      {showBody ? (
+        <p className="whitespace-pre-wrap">
+          <ChatRichText text={body} query={highlight} isVisitor={isVisitor} />
+        </p>
+      ) : null}
 
       {attachments.map((file, idx) => {
         const isImage = file.mime.startsWith("image/");
@@ -110,4 +120,50 @@ export function ChatMessageContent({
       ) : null}
     </>
   );
+}
+
+function ChatRichText({
+  text,
+  query,
+  isVisitor,
+}: {
+  text: string;
+  query?: string;
+  isVisitor: boolean;
+}) {
+  const pieces = linkifyChatBody(text);
+  return pieces.map((piece, index) =>
+    piece.kind === "link" ? (
+      <ChatPageLink key={`${piece.href}-${index}`} href={piece.href} isVisitor={isVisitor}>
+        <HighlightedText text={piece.text} query={query} />
+      </ChatPageLink>
+    ) : (
+      <HighlightedText key={`text-${index}`} text={piece.text} query={query} />
+    ),
+  );
+}
+
+function HighlightedText({ text, query }: { text: string; query?: string }) {
+  const needle = query?.trim();
+  if (!needle) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const target = needle.toLowerCase();
+  const nodes: ReactNode[] = [];
+  let start = 0;
+  let index = lower.indexOf(target);
+  while (index >= 0) {
+    if (index > start) nodes.push(text.slice(start, index));
+    nodes.push(
+      <mark
+        key={`${index}-${start}`}
+        className="rounded bg-amber-200/90 px-0.5 text-inherit"
+      >
+        {text.slice(index, index + target.length)}
+      </mark>,
+    );
+    start = index + target.length;
+    index = lower.indexOf(target, start);
+  }
+  if (start < text.length) nodes.push(text.slice(start));
+  return <>{nodes}</>;
 }

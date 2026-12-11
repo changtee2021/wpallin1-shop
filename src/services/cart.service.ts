@@ -10,8 +10,8 @@ import {
 import { calcCartSubtotal, calcLineTotal } from "@/domain/pricing";
 import { COMMERCE_ENABLED } from "@/lib/features";
 import { getProductById } from "@/services/catalog.service";
+import { ensureShopProduct, masterCartImages } from "@/services/master-catalog.service";
 import { listProductOptionGroups } from "@/services/product-options.service";
-import { assertCanPurchase } from "@/services/purchase-access.service";
 import {
   getProductPricingRow,
   resolveProductUnitPrice,
@@ -79,19 +79,78 @@ async function mapCartItems(
 
   if (error) throw new Error(error.message);
 
+  const uniqueProductIds = [
+    ...new Set(
+      (data ?? [])
+        .map((row) => row.product_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  const productsWithOptions = new Set<string>();
+  const productPublicMap = new Map<
+    string,
+    { slug: string | null; image_url: string | null }
+  >();
+  const productDetailMap = new Map<
+    string,
+    Awaited<ReturnType<typeof getProductById>>
+  >();
+
+  let masterImages = new Map<string, string>();
+  if (uniqueProductIds.length) {
+    const [imagesResult, publicResult, optionsResult, details] =
+      await Promise.all([
+        masterCartImages(uniqueProductIds).catch(() => new Map<string, string>()),
+        supabase
+          .from("products_public")
+          .select("id, slug, image_url")
+          .in("id", uniqueProductIds),
+        supabase
+          .from("product_options")
+          .select("product_id")
+          .in("product_id", uniqueProductIds),
+        Promise.all(
+          uniqueProductIds.map(async (pid) => [
+            pid,
+            await getProductById(supabase, pid).catch(() => null),
+          ] as const),
+        ),
+      ]);
+
+    masterImages = imagesResult;
+    for (const row of publicResult.data ?? []) {
+      productPublicMap.set(row.id, {
+        slug: row.slug ?? null,
+        image_url: row.image_url ?? null,
+      });
+    }
+    if (optionsResult.error) throw new Error(optionsResult.error.message);
+    for (const option of optionsResult.data ?? []) {
+      if (option.product_id) productsWithOptions.add(option.product_id);
+    }
+    for (const [pid, detail] of details) {
+      if (detail) {
+        productDetailMap.set(pid, detail);
+        if ((detail.variants?.length ?? 0) > 1 || detail.optionGroups.length > 0) {
+          productsWithOptions.add(pid);
+        }
+      }
+    }
+  }
+
   const items: CartItemDto[] = [];
   for (const row of data ?? []) {
-    let imageUrl: string | null = null;
-    let slug: string | null = null;
-    if (row.product_id) {
-      const { data: productRow } = await supabase
-        .from("products_public")
-        .select("slug, image_url")
-        .eq("id", row.product_id)
-        .maybeSingle();
-      imageUrl = productRow?.image_url ?? null;
-      slug = productRow?.slug ?? null;
-    }
+    const publicRow = row.product_id
+      ? productPublicMap.get(row.product_id)
+      : undefined;
+    const detail = row.product_id ? productDetailMap.get(row.product_id) : null;
+    const imageUrl =
+      publicRow?.image_url ??
+      (row.product_id ? masterImages.get(row.product_id) : undefined) ??
+      detail?.imageUrl ??
+      null;
+    const slug = detail?.slug ?? publicRow?.slug ?? null;
 
     const snapshot = (row.config_snapshot ?? {}) as {
       options?: SelectedProductOptions;
@@ -99,6 +158,14 @@ async function mapCartItems(
       groupLabels?: Record<string, string>;
     };
     const selectedOptions = snapshot.options ?? {};
+    const currentVariant = detail?.variants?.find((v) => v.id === row.product_id);
+    const variantSummaryParts: string[] = [];
+    if (currentVariant?.size) variantSummaryParts.push(`ขนาด: ${currentVariant.size}`);
+    if (currentVariant?.color) variantSummaryParts.push(`สี: ${currentVariant.color}`);
+    const variantSummary = variantSummaryParts.length
+      ? variantSummaryParts.join(" · ")
+      : null;
+
     const optionSummary =
       snapshot.optionLabels && Object.keys(snapshot.optionLabels).length
         ? Object.entries(snapshot.optionLabels)
@@ -107,7 +174,7 @@ async function mapCartItems(
               return `${groupLabel}: ${label}`;
             })
             .join(" · ")
-        : null;
+        : variantSummary;
 
     items.push({
       id: row.id,
@@ -121,7 +188,11 @@ async function mapCartItems(
       slug,
       optionSummary,
       selectedOptions,
-      optionsEditable: Boolean(row.product_id && !row.configuration_id),
+      optionsEditable: Boolean(
+        row.product_id &&
+          !row.configuration_id &&
+          productsWithOptions.has(row.product_id),
+      ),
     });
   }
   return items;
@@ -138,9 +209,16 @@ export async function recalcCartTotals(
   supabase: SupabaseClient,
   cartId: string,
 ) {
-  const items = await mapCartItems(supabase, cartId);
+  const { data, error } = await supabase
+    .from("cart_items")
+    .select("qty, unit_price")
+    .eq("cart_id", cartId);
+  if (error) throw new Error(error.message);
   const subtotal = calcCartSubtotal(
-    items.map((i) => ({ qty: i.qty, unitPrice: i.unitPrice })),
+    (data ?? []).map((i) => ({
+      qty: Number(i.qty),
+      unitPrice: Number(i.unit_price),
+    })),
   );
   await supabase
     .from("carts")
@@ -149,11 +227,25 @@ export async function recalcCartTotals(
   return subtotal;
 }
 
-async function recalcCartTotalsInternal(
+async function finalizeCartMutation(
   supabase: SupabaseClient,
-  cartId: string,
-) {
-  return recalcCartTotals(supabase, cartId);
+  cart: { id: string; discount: number | string },
+): Promise<CartDto> {
+  const items = await mapCartItems(supabase, cart.id);
+  const subtotal = calcCartSubtotal(
+    items.map((i) => ({ qty: i.qty, unitPrice: i.unitPrice })),
+  );
+  await supabase
+    .from("carts")
+    .update({ subtotal, updated_at: new Date().toISOString() })
+    .eq("id", cart.id);
+  return {
+    id: cart.id,
+    items,
+    subtotal,
+    discount: Number(cart.discount),
+    itemCount: items.reduce((n, i) => n + i.qty, 0),
+  };
 }
 
 async function refreshCartTierPrices(
@@ -163,11 +255,13 @@ async function refreshCartTierPrices(
 ) {
   const { data: rows } = await supabase
     .from("cart_items")
-    .select("id, product_id, configuration_id, qty")
+    .select("id, product_id, configuration_id, qty, config_snapshot")
     .eq("cart_id", cartId);
 
   for (const row of rows ?? []) {
-    if (!row.product_id || row.configuration_id) continue;
+    const sized = (row.config_snapshot as { options?: { width_mm?: string } } | null)
+      ?.options?.width_mm;
+    if (!row.product_id || row.configuration_id || sized) continue;
     const unitPrice = await resolveProductUnitPrice(
       supabase,
       userId,
@@ -212,11 +306,18 @@ export async function addToCart(
 ): Promise<CartDto> {
   if (!COMMERCE_ENABLED)
     throw new Error("ระบบสั่งซื้อออนไลน์ยังไม่เปิดให้บริการ");
-  await assertCanPurchase(supabase, ctx.userId);
   const product = await getProductById(supabase, productId);
   if (!product) throw new Error("ไม่พบสินค้า");
-
-  const optionGroups = await listProductOptionGroups(supabase, productId);
+  const [optionGroups, pricing, cart] = await Promise.all([
+    product.optionGroups.length
+      ? Promise.resolve(product.optionGroups)
+      : listProductOptionGroups(supabase, productId),
+    getProductPricingRow(supabase, productId),
+    resolveCart(supabase, ctx),
+    product.attributes?.source === "master"
+      ? ensureShopProduct(supabase, product)
+      : Promise.resolve(),
+  ]);
   const optionErr = validateSelectedOptions(optionGroups, selectedOptions);
   if (optionErr) throw new Error(optionErr);
 
@@ -228,19 +329,9 @@ export async function addToCart(
   };
   const snapshotKey = optionsSnapshotKey(configSnapshot);
 
-  const pricing = await getProductPricingRow(supabase, productId);
   const orderStep = pricing?.orderStep ?? 1;
   const err = validateCartQty(qty, product.moq, product.stock, orderStep);
   if (err) throw new Error(err);
-
-  const cart = await resolveCart(supabase, ctx);
-  let unitPrice = await resolveProductUnitPrice(
-    supabase,
-    ctx.userId,
-    productId,
-    qty,
-  );
-  unitPrice = Math.round((unitPrice + optionSnapshot.priceDelta) * 100) / 100;
 
   const { data: existingRows } = await supabase
     .from("cart_items")
@@ -255,38 +346,86 @@ export async function addToCart(
       ) === snapshotKey,
   );
 
-  if (existing) {
-    const newQty = Number(existing.qty) + qty;
-    const qtyErr = validateCartQty(
-      newQty,
-      product.moq,
-      product.stock,
-      orderStep,
+  const targetQty = existing ? Number(existing.qty) + qty : qty;
+  const qtyErr = validateCartQty(
+    targetQty,
+    product.moq,
+    product.stock,
+    orderStep,
+  );
+  if (qtyErr) throw new Error(qtyErr);
+
+  const customSized = optionGroups.some(
+    (group) => group.groupKey === "width_mm",
+  );
+  let unitPrice: number;
+  let lineTotal: number;
+  let pricedSnapshot = configSnapshot;
+  if (product.productType === "custom" && customSized) {
+    if (!ctx.userId) throw new Error("กรุณาเข้าสู่ระบบก่อนสั่งสินค้าสั่งทำ");
+    const { quoteWscCustomLine } = await import(
+      "@/services/wsc-custom-quote.service"
     );
-    if (qtyErr) throw new Error(qtyErr);
-    const lineTotal = calcLineTotal(newQty, unitPrice);
+    const quote = await quoteWscCustomLine(supabase, ctx.userId, {
+      productId: product.id,
+      sku: product.sku,
+      groups: optionGroups,
+      selected: selectedOptions,
+      qty: targetQty,
+    });
+    unitPrice = quote.unitPrice;
+    lineTotal = quote.lineTotal;
+    pricedSnapshot = {
+      ...configSnapshot,
+      wsc: {
+        width_mm: quote.widthMm,
+        height_mm: quote.heightMm,
+        billable_qty: quote.billableQty,
+        price_tier: quote.priceTier,
+        line_subtotal: quote.lineSubtotal,
+        vat_amount: quote.vatAmount,
+      },
+    };
+  } else {
+    unitPrice = await resolveProductUnitPrice(
+      supabase,
+      ctx.userId,
+      productId,
+      targetQty,
+    );
+    unitPrice = Math.round((unitPrice + optionSnapshot.priceDelta) * 100) / 100;
+    if (!(unitPrice > 0)) {
+      throw new Error("สินค้ารายการนี้ยังไม่มีราคาขาย กรุณาสอบถามฝ่ายขาย");
+    }
+    lineTotal = calcLineTotal(targetQty, unitPrice);
+  }
+
+  if (existing) {
     const { error } = await supabase
       .from("cart_items")
-      .update({ qty: newQty, unit_price: unitPrice, line_total: lineTotal })
+      .update({
+        qty: targetQty,
+        unit_price: unitPrice,
+        line_total: lineTotal,
+        config_snapshot: pricedSnapshot,
+      })
       .eq("id", existing.id);
     if (error) throw new Error(error.message);
   } else {
-    const lineTotal = calcLineTotal(qty, unitPrice);
     const { error } = await supabase.from("cart_items").insert({
       cart_id: cart.id,
       product_id: productId,
       product_name: product.name,
       sku: product.sku,
-      qty,
+      qty: targetQty,
       unit_price: unitPrice,
       line_total: lineTotal,
-      config_snapshot: configSnapshot,
+      config_snapshot: pricedSnapshot,
     });
     if (error) throw new Error(error.message);
   }
 
-  await recalcCartTotalsInternal(supabase, cart.id);
-  return getCart(supabase, ctx);
+  return finalizeCartMutation(supabase, cart);
 }
 
 export async function updateCartItemQty(
@@ -307,8 +446,7 @@ export async function updateCartItemQty(
 
   if (qty <= 0) {
     await supabase.from("cart_items").delete().eq("id", itemId);
-    await recalcCartTotalsInternal(supabase, cart.id);
-    return getCart(supabase, ctx);
+    return finalizeCartMutation(supabase, cart);
   }
 
   if (item.product_id) {
@@ -333,8 +471,7 @@ export async function updateCartItemQty(
     .eq("id", itemId);
   if (error) throw new Error(error.message);
 
-  await recalcCartTotalsInternal(supabase, cart.id);
-  return getCart(supabase, ctx);
+  return finalizeCartMutation(supabase, cart);
 }
 
 export async function updateCartItemOptions(
@@ -342,6 +479,7 @@ export async function updateCartItemOptions(
   ctx: CartContext,
   itemId: string,
   selectedOptions: SelectedProductOptions,
+  variantId?: string,
 ): Promise<CartDto> {
   const cart = await resolveCart(supabase, ctx);
   const { data: item, error: itemErr } = await supabase
@@ -356,11 +494,23 @@ export async function updateCartItemOptions(
     throw new Error("รายการนี้ไม่สามารถแก้ไขตัวเลือกได้");
   }
 
-  const product = await getProductById(supabase, item.product_id);
-  if (!product) throw new Error("ไม่พบสินค้า");
+  const targetProductId = variantId ?? item.product_id;
+  const switchingVariant = targetProductId !== item.product_id;
 
-  const optionGroups = await listProductOptionGroups(supabase, item.product_id);
-  if (!optionGroups.length) throw new Error("สินค้านี้ไม่มีตัวเลือกให้แก้ไข");
+  const product = await getProductById(supabase, targetProductId);
+  if (!product) throw new Error("ไม่พบสินค้า");
+  if (switchingVariant && product.attributes?.source === "master") {
+    await ensureShopProduct(supabase, product);
+  }
+
+  const dbOptionGroups = await listProductOptionGroups(supabase, targetProductId);
+  const optionGroups = product.optionGroups.length
+    ? product.optionGroups
+    : dbOptionGroups;
+  const hasVariants = (product.variants?.length ?? 0) > 1;
+  if (!optionGroups.length && !hasVariants) {
+    throw new Error("สินค้านี้ไม่มีตัวเลือกให้แก้ไข");
+  }
 
   const optionErr = validateSelectedOptions(optionGroups, selectedOptions);
   if (optionErr) throw new Error(optionErr);
@@ -374,7 +524,7 @@ export async function updateCartItemOptions(
   const snapshotKey = optionsSnapshotKey(configSnapshot);
 
   const qty = Number(item.qty);
-  const pricing = await getProductPricingRow(supabase, item.product_id);
+  const pricing = await getProductPricingRow(supabase, targetProductId);
   const orderStep = pricing?.orderStep ?? 1;
   const qtyErr = validateCartQty(qty, product.moq, product.stock, orderStep);
   if (qtyErr) throw new Error(qtyErr);
@@ -382,7 +532,7 @@ export async function updateCartItemOptions(
   let unitPrice = await resolveProductUnitPrice(
     supabase,
     ctx.userId,
-    item.product_id,
+    targetProductId,
     qty,
   );
   unitPrice = Math.round((unitPrice + optionSnapshot.priceDelta) * 100) / 100;
@@ -392,7 +542,7 @@ export async function updateCartItemOptions(
     .from("cart_items")
     .select("id, qty, config_snapshot")
     .eq("cart_id", cart.id)
-    .eq("product_id", item.product_id)
+    .eq("product_id", targetProductId)
     .neq("id", itemId);
 
   const duplicate = (siblingRows ?? []).find(
@@ -426,6 +576,13 @@ export async function updateCartItemOptions(
     const { error: updateErr } = await supabase
       .from("cart_items")
       .update({
+        ...(switchingVariant
+          ? {
+              product_id: targetProductId,
+              product_name: product.name,
+              sku: product.sku,
+            }
+          : {}),
         unit_price: unitPrice,
         line_total: lineTotal,
         config_snapshot: configSnapshot,
@@ -434,8 +591,7 @@ export async function updateCartItemOptions(
     if (updateErr) throw new Error(updateErr.message);
   }
 
-  await recalcCartTotalsInternal(supabase, cart.id);
-  return getCart(supabase, ctx);
+  return finalizeCartMutation(supabase, cart);
 }
 
 export async function removeCartItem(
@@ -449,8 +605,7 @@ export async function removeCartItem(
     .delete()
     .eq("id", itemId)
     .eq("cart_id", cart.id);
-  await recalcCartTotalsInternal(supabase, cart.id);
-  return getCart(supabase, ctx);
+  return finalizeCartMutation(supabase, cart);
 }
 
 export async function clearCart(supabase: SupabaseClient, cartId: string) {

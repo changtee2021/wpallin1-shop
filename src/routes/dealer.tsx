@@ -3,8 +3,8 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { RequireAuthGate } from "@/components/auth/require-auth-gate";
 import { AppBottomNav } from "@/components/layout/app-bottom-nav";
 import { DealerSidebar } from "@/components/layout/dealer-sidebar";
-import { StorefrontFooter } from "@/components/layout/storefront-footer";
-import { StorefrontHeader } from "@/components/layout/storefront-header";
+import { ShopFooter } from "@/components/shop/shop-footer";
+import { ShopHeader } from "@/components/shop/shop-header";
 import { storeSectionClasses } from "@/components/layout/store-page";
 import { PageLoading } from "@/components/loading";
 import { requireCommerce } from "@/lib/commerce-guard";
@@ -23,13 +23,13 @@ export const Route = createFileRoute("/dealer")({
 function DealerLoadingShell() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <StorefrontHeader />
+      <ShopHeader />
       <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
         <div className={storeSectionClasses()}>
           <PageLoading variant="dashboard" />
         </div>
       </div>
-      <StorefrontFooter />
+      <ShopFooter />
       <AppBottomNav />
     </div>
   );
@@ -39,7 +39,7 @@ function DealerLayout() {
   return (
     <RequireAuthGate requireDealer loadingShell={<DealerLoadingShell />}>
       <div className="flex min-h-screen flex-col bg-background">
-        <StorefrontHeader />
+        <ShopHeader />
         <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
           <div
             className={storeSectionClasses(
@@ -54,7 +54,7 @@ function DealerLayout() {
             </div>
           </div>
         </div>
-        <StorefrontFooter />
+        <ShopFooter />
         <AppBottomNav />
       </div>
     </RequireAuthGate>

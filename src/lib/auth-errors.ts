@@ -26,6 +26,20 @@ export function safeAuthRedirect(redirect?: string): string {
   return redirect;
 }
 
+/** Split a safe in-app redirect so query (e.g. account settings) survives navigation. */
+export function authRedirectTarget(redirect?: string): {
+  to: string;
+  search?: Record<string, string>;
+} {
+  const safe = safeAuthRedirect(redirect);
+  const queryIndex = safe.indexOf("?");
+  if (queryIndex === -1) return { to: safe };
+  const search = Object.fromEntries(
+    new URLSearchParams(safe.slice(queryIndex + 1)),
+  );
+  return { to: safe.slice(0, queryIndex), search };
+}
+
 export function navigateAfterAuth(
   navigate: (options: { to: typeof POST_AUTH_PATH }) => void,
 ) {

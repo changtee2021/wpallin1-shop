@@ -34,8 +34,9 @@ type DealerGateDialogProps = {
   product?: DealerGateProduct | null;
 };
 
-const TITLE = "สั่งซื้อได้หลังเปิดบัญชีตัวแทน";
-const DESCRIPTION = "เปิดบัญชีไม่มีค่าใช้จ่าย คุยกับเซลทาง LINE ครั้งเดียวจบ";
+const TITLE = "ราคาโรงงานสำหรับเวนเดอร์";
+const DESCRIPTION =
+  "สั่งราคาปลีกได้เลยหลังสมัคร ราคาถูกกว่าต้องให้แอดมินอนุมัติบัญชีเวนเดอร์";
 
 function Kicker() {
   return (
@@ -113,7 +114,7 @@ function GateBody({ product }: { product?: DealerGateProduct | null }) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
         <Link to="/dealer/register" className={linkClass}>
-          {user ? "สมัครออนไลน์ / ดูสถานะ" : "หรือสมัครออนไลน์"}
+          สมัครเป็นพาร์ทเนอร์
         </Link>
         {user ? null : (
           <Link

@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  cancelMyOrderFn,
+  submitOrderRequestFn,
+} from "@/lib/server-fns/order-requests";
 import { useAuth } from "@/hooks/use-auth";
 import {
   fetchOrderDetail,
@@ -38,25 +42,33 @@ const statusLabels: Record<string, string> = {
 
 function AccountOrderDetailPage() {
   const { t } = useT();
-  const { session } = useAuth();
+  const { session, isDealer } = useAuth();
   const { orderId } = Route.useParams();
+  const authOptions = authServerFnOptions(session);
   const [order, setOrder] = useState<OrderDetailDto | null>(null);
   const [taxInvoice, setTaxInvoice] = useState<OrderTaxInvoiceDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [requestType, setRequestType] = useState<"cancel" | "return" | null>(
+    null,
+  );
+  const [requestReason, setRequestReason] = useState("");
+  const [submittingRequest, setSubmittingRequest] = useState(false);
 
-  useEffect(() => {
+  async function load() {
     const authOpts = authServerFnOptions(session);
-    void Promise.all([
+    const [orderData, invoiceData] = await Promise.all([
       fetchOrderDetail({ data: { orderId }, ...authOpts }),
       fetchOrderTaxInvoice({ data: { orderId }, ...authOpts }),
-    ])
-      .then(([orderData, invoiceData]) => {
-        setOrder(orderData);
-        setTaxInvoice(invoiceData);
-      })
-      .finally(() => setLoading(false));
+    ]);
+    setOrder(orderData);
+    setTaxInvoice(invoiceData);
+  }
+
+  useEffect(() => {
+    void load().finally(() => setLoading(false));
   }, [orderId, session]);
 
   async function handleSlipUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -244,17 +256,248 @@ function AccountOrderDetailPage() {
           </Card>
         )}
 
-        {order.statusHistory.length > 0 && (
-          <Card>
-            <CardContent className="space-y-2 p-4">
-              <h2 className="font-semibold">ประวัติสถานะ</h2>
-              {order.statusHistory.map((h) => (
-                <div key={h.id} className="text-sm text-muted-foreground">
-                  {formatDate(h.createdAt)} —{" "}
-                  {statusLabels[h.status] ?? h.status}
-                  {h.note ? ` (${h.note})` : ""}
+        <Card>
+          <CardContent className="space-y-4 p-4">
+            <h2 className="font-semibold">ติดตามสถานะคำสั่งซื้อ</h2>
+            {order.status === "cancelled" ? (
+              <p className="text-sm font-medium text-destructive">
+                คำสั่งซื้อนี้ถูกยกเลิกแล้ว
+              </p>
+            ) : (
+              <ol className="grid grid-cols-5 gap-2 text-center text-xs">
+                {(
+                  [
+                    { key: "pending_payment", label: "รอชำระ" },
+                    { key: "paid", label: "ชำระแล้ว" },
+                    { key: "confirmed", label: "เตรียมของ" },
+                    { key: "shipped", label: "จัดส่งแล้ว" },
+                    { key: "completed", label: "สำเร็จ" },
+                  ] as const
+                ).map((step, idx) => {
+                  const rank: Record<string, number> = {
+                    pending_payment: 0,
+                    awaiting_payment_verification: 0,
+                    paid: 1,
+                    confirmed: 2,
+                    shipped: 3,
+                    completed: 4,
+                  };
+                  const currentRank = rank[order.status] ?? 0;
+                  const done = idx <= currentRank;
+                  return (
+                    <li key={step.key} className="flex flex-col items-center gap-1.5">
+                      <span
+                        className={`flex size-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                          done
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className={done ? "font-medium text-foreground" : "text-muted-foreground"}>
+                        {step.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {order.statusHistory.length > 0 && (
+              <div className="space-y-1.5 border-t pt-3">
+                {order.statusHistory.map((h) => (
+                  <div key={h.id} className="text-sm text-muted-foreground">
+                    {formatDate(h.createdAt)} —{" "}
+                    {statusLabels[h.status] ?? h.status}
+                    {h.note ? ` (${h.note})` : ""}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {order.fulfillment && (
+          <Card className="border-primary/20 bg-primary/5">
+            <CardContent className="space-y-2 p-4 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-semibold">ข้อมูลการจัดส่ง</h2>
+                <Badge variant="outline">
+                  {order.fulfillment === "pickup"
+                    ? "รับสินค้าเอง"
+                    : order.fulfillment === "own_fleet"
+                      ? "รถขนส่งของร้าน"
+                      : order.carrierName || "ขนส่งเอกชน"}
+                </Badge>
+              </div>
+              {order.trackingNumber && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">เลขพัสดุ</p>
+                    <p className="font-mono font-semibold">
+                      {order.trackingNumber}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(order.trackingNumber!);
+                      toast.success("คัดลอกเลขพัสดุแล้ว");
+                    }}
+                  >
+                    คัดลอก
+                  </Button>
                 </div>
-              ))}
+              )}
+              {order.driverName && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">คนขับรถร้าน</p>
+                    <p className="font-medium">
+                      {order.driverName}
+                      {order.driverPhone ? ` · ${order.driverPhone}` : ""}
+                    </p>
+                  </div>
+                  {order.driverPhone ? (
+                    <Button size="sm" variant="outline" asChild>
+                      <a href={`tel:${order.driverPhone}`}>โทรหาคนขับ</a>
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {order.status !== "cancelled" && (
+          <Card>
+            <CardContent className="space-y-3 p-4 text-sm">
+              <h2 className="font-semibold">การยกเลิกและคืนสินค้า</h2>
+              {isDealer ? (
+                <p className="text-muted-foreground">
+                  สำหรับลูกค้าตัวแทน กรุณาติดต่อเซลล์ผู้ดูแลเพื่อดำเนินการยกเลิกหรือคืนสินค้า
+                </p>
+              ) : order.status === "pending_payment" ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-muted-foreground">
+                    ยังไม่ได้ชำระเงิน สามารถยกเลิกคำสั่งซื้อนี้ได้ทันที
+                  </p>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={cancelling}
+                    onClick={async () => {
+                      setCancelling(true);
+                      try {
+                        await cancelMyOrderFn({
+                          data: { orderId: order.id },
+                          ...authOptions,
+                        });
+                        toast.success("ยกเลิกคำสั่งซื้อแล้ว");
+                        await load();
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error ? err.message : "ยกเลิกไม่สำเร็จ",
+                        );
+                      } finally {
+                        setCancelling(false);
+                      }
+                    }}
+                  >
+                    {cancelling ? "กำลังยกเลิก..." : "ยกเลิกคำสั่งซื้อ"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setRequestType(requestType === "cancel" ? null : "cancel")
+                      }
+                    >
+                      ขอยกเลิกคำสั่งซื้อ
+                    </Button>
+                    {(order.status === "shipped" || order.status === "completed") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setRequestType(requestType === "return" ? null : "return")
+                        }
+                      >
+                        ขอคืนสินค้า
+                      </Button>
+                    )}
+                  </div>
+                  {requestType && (
+                    <div className="space-y-2 rounded-md border p-3">
+                      <p className="font-medium">
+                        {requestType === "cancel"
+                          ? "ระบุเหตุผลขอยกเลิก"
+                          : "ระบุเหตุผลขอคืนสินค้า"}
+                      </p>
+                      <textarea
+                        className="w-full rounded-md border bg-background p-2 text-sm"
+                        rows={3}
+                        value={requestReason}
+                        onChange={(e) => setRequestReason(e.target.value)}
+                        placeholder="กรอกรายละเอียด..."
+                      />
+                      <Button
+                        size="sm"
+                        disabled={submittingRequest || requestReason.trim().length < 3}
+                        onClick={async () => {
+                          setSubmittingRequest(true);
+                          try {
+                            await submitOrderRequestFn({
+                              data: {
+                                orderId: order.id,
+                                requestType,
+                                customerChannel: "retail",
+                                reason: requestReason.trim(),
+                              },
+                              ...authOptions,
+                            });
+                            toast.success("ส่งคำขอแล้ว ทีมงานจะตรวจสอบให้");
+                            setRequestType(null);
+                            setRequestReason("");
+                            await load();
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error ? err.message : "ส่งคำขอไม่สำเร็จ",
+                            );
+                          } finally {
+                            setSubmittingRequest(false);
+                          }
+                        }}
+                      >
+                        {submittingRequest ? "กำลังส่ง..." : "ส่งคำขอ"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {order.requests.length > 0 && (
+                <div className="space-y-1.5 border-t pt-3">
+                  <p className="font-medium">คำขอที่ส่งไว้</p>
+                  {order.requests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+                    >
+                      <span>
+                        {req.requestType === "cancel" ? "ขอยกเลิก" : "ขอคืนสินค้า"}:{" "}
+                        {req.reason}
+                      </span>
+                      <Badge variant="secondary">{req.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}

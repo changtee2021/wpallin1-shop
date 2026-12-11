@@ -9,7 +9,9 @@ export function useMemberProductPrices(products: ProductPublicDto[]) {
   const { session, user } = useAuth();
   const authOpts = useAuthServerFnOptions(session);
   const [prices, setPrices] = useState<Record<string, number>>({});
-  const productKey = products.map((p) => `${p.id}:${p.retailPrice}`).join("|");
+  const productKey = products
+    .map((p) => `${p.id}:${p.retailPrice}:${p.dealerPrice ?? ""}`)
+    .join("|");
 
   useEffect(() => {
     if (!user || products.length === 0) {
@@ -25,6 +27,7 @@ export function useMemberProductPrices(products: ProductPublicDto[]) {
           products: products.map((p) => ({
             id: p.id,
             retailPrice: p.retailPrice,
+            dealerPrice: p.dealerPrice,
           })),
         },
         ...authOpts,

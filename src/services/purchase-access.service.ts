@@ -1,39 +1,50 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { DEALER_ONLY_PURCHASE } from "@/lib/features";
+export const SIGN_IN_TO_PAY_MESSAGE = "กรุณาเข้าสู่ระบบก่อนชำระเงิน";
 
-export const DEALER_ONLY_MESSAGE =
-  "สั่งซื้อได้เฉพาะตัวแทนจำหน่าย — เปิดบัญชีตัวแทนกับทีมขายทาง LINE ก่อนสั่งซื้อ";
-
-const BYPASS_ROLES = new Set(["admin", "super_admin"]);
+const PARTNER_PAYMENT_ROLES = new Set(["dealer", "admin", "super_admin"]);
 
 /**
- * In dealer-only mode a cart line or order may only be created for an approved
- * dealer (role `dealer` + profile `approved`) or an admin testing the shop.
- * Uses whichever client the caller holds; cart server fns pass the service role.
+ * Any signed-in customer can place a retail order. Rejected or suspended
+ * accounts cannot. A dealer who still has a temporary password must replace
+ * it first. Dealer price is decided separately in the price resolver.
  */
 export async function assertCanPurchase(
   supabase: SupabaseClient,
   userId: string | null | undefined,
 ): Promise<void> {
-  if (!DEALER_ONLY_PURCHASE) return;
-  if (!userId) throw new Error(DEALER_ONLY_MESSAGE);
+  if (!userId) throw new Error(SIGN_IN_TO_PAY_MESSAGE);
 
-  const [{ data: roles }, { data: profile }] = await Promise.all([
-    supabase.from("user_roles").select("role").eq("user_id", userId),
-    supabase
-      .from("profiles")
-      .select("account_status, must_change_password")
-      .eq("id", userId)
-      .maybeSingle(),
-  ]);
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("account_status, must_change_password")
+    .eq("id", userId)
+    .maybeSingle();
 
-  const roleSet = new Set((roles ?? []).map((row) => row.role as string));
-  if ([...roleSet].some((role) => BYPASS_ROLES.has(role))) return;
-  if (!roleSet.has("dealer") || profile?.account_status !== "approved") {
-    throw new Error(DEALER_ONLY_MESSAGE);
+  if (
+    profile?.account_status === "rejected" ||
+    profile?.account_status === "suspended"
+  ) {
+    throw new Error("บัญชีนี้ยังสั่งซื้อไม่ได้ ติดต่อร้านค้า");
   }
   if (profile?.must_change_password) {
     throw new Error("กรุณาตั้งรหัสผ่านใหม่ก่อนเริ่มสั่งซื้อ");
+  }
+}
+
+/** Wallet and credit stay on approved partner accounts. Retail pays by transfer. */
+export async function assertPartnerPaymentMethod(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<void> {
+  const { data: roles } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  const allowed = (roles ?? []).some((row) =>
+    PARTNER_PAYMENT_ROLES.has(row.role as string),
+  );
+  if (!allowed) {
+    throw new Error("กระเป๋าเงินและเครดิตใช้ได้เฉพาะบัญชีพาร์ทเนอร์");
   }
 }

@@ -88,17 +88,19 @@ function GoogleIcon() {
 export function GoogleAuthButton({
   children,
   disabled,
+  className,
   onClick,
 }: {
   children: ReactNode;
   disabled?: boolean;
+  className?: string;
   onClick: () => void;
 }) {
   return (
     <Button
       type="button"
       variant="outline"
-      className="w-full"
+      className={cn("min-h-12 w-full rounded-2xl bg-background shadow-xs", className)}
       disabled={disabled}
       onClick={onClick}
     >

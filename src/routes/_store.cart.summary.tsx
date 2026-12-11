@@ -145,11 +145,6 @@ function CartSummaryPage() {
   }
 
   function handleCheckout() {
-    if (!user) {
-      toast.error("กรุณาเข้าสู่ระบบ");
-      void navigate({ to: "/login" });
-      return;
-    }
     void navigate({
       to: "/checkout",
       search: { items: serializeItemIds(selectedIds) },
@@ -273,9 +268,15 @@ function CartSummaryPage() {
               <span className="text-accent">{formatPrice(payableTotal)}</span>
             </div>
           </div>
+          {selectedItems.some((item) => !(item.unitPrice > 0)) ? (
+            <p className="text-sm text-destructive">
+              มีสินค้าที่ยังไม่มีราคาขาย นำออกจากรายการ หรือขอใบเสนอราคาแทน
+            </p>
+          ) : null}
           <Button
             className="w-full bg-accent hover:bg-accent/90"
             size="lg"
+            disabled={selectedItems.some((item) => !(item.unitPrice > 0))}
             onClick={handleCheckout}
           >
             ชำระเงิน
