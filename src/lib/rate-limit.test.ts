@@ -29,6 +29,19 @@ test("missing Redis does not block when limiter is optional", async () => {
   });
 });
 
+test("contact-form default does not throw without Redis in production", async () => {
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  process.env.NODE_ENV = "production";
+  process.env.VERCEL_ENV = "production";
+
+  const { enforceRateLimit } = await import("./rate-limit.ts");
+  await enforceRateLimit("contact-form", "test-ip", {
+    requests: 5,
+    window: "10 m",
+  });
+});
+
 test("missing Redis rejects only when requiredInProduction", async () => {
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;

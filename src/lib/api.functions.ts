@@ -30,7 +30,6 @@ import {
   enforceRateLimit,
   getClientIp,
   RateLimitError,
-  RateLimitUnavailableError,
 } from "@/lib/rate-limit";
 import {
   PARTNER_BUSINESS_TYPES,
@@ -899,13 +898,12 @@ export const submitContactForm = createServerFn({ method: "POST" })
         requiredInProduction: false,
       });
     } catch (err) {
-      if (err instanceof RateLimitError) {
+      const name = err instanceof Error ? err.name : "";
+      if (name === "RateLimitError" || err instanceof RateLimitError) {
         throw new Error("ส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่");
       }
-      if (err instanceof RateLimitUnavailableError) {
-        throw new Error("ระบบไม่พร้อมรับคำขอชั่วคราว กรุณาลองใหม่ภายหลัง");
-      }
-      throw err;
+      // Missing/broken Redis must not block partner applications.
+      console.warn("[contact] rate limit skipped", err);
     }
 
     const { companyWebsite: _honeypot, ...payload } = data;

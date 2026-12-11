@@ -77,9 +77,16 @@ export async function enforceRateLimit(
   }
 
   const key = `${scope}:${identifier}`;
-  const { success } = await limiter.limit(key);
-  if (!success) {
-    throw new RateLimitError();
+  try {
+    const { success } = await limiter.limit(key);
+    if (!success) {
+      throw new RateLimitError();
+    }
+  } catch (err) {
+    if (err instanceof RateLimitError) throw err;
+    if (requiredInProduction && isProductionEnv()) {
+      throw new RateLimitUnavailableError();
+    }
   }
 }
 
