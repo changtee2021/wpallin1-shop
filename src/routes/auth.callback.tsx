@@ -33,15 +33,30 @@ function AuthCallbackPage() {
       if (session) finish(true);
     });
 
-    void supabase.auth.getSession().then(({ data }) => {
+    void (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) {
+          console.warn("[auth] exchangeCodeForSession:", error.message);
+          finish(false);
+          return;
+        }
+        window.history.replaceState({}, "", "/auth/callback");
+        finish(true);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
       if (data.session) finish(true);
-    });
+    })();
 
     const timer = window.setTimeout(() => {
       void supabase.auth.getSession().then(({ data }) => {
         finish(Boolean(data.session));
       });
-    }, 3000);
+    }, 8000);
 
     return () => {
       window.clearTimeout(timer);

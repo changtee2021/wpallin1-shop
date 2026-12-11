@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { clearAccountProfileCache } from "@/lib/account-profile-cache";
 import { setCachedSessionUser } from "@/lib/auth-session";
 import { APP_PUBLIC_URL } from "@/lib/erp-config";
+import { googleOAuthRedirectTo } from "@/lib/oauth-redirect";
 import { ADMIN_ROLES, DEALER_ROLES, hasAnyRole } from "@/types/api/profile";
 
 type AuthState = {
@@ -165,10 +166,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : APP_PUBLIC_URL;
-    const redirectTo = origin ? `${origin}/auth/callback` : undefined;
+    const redirectTo = origin ? googleOAuthRedirectTo(origin) : undefined;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: { redirectTo, skipBrowserRedirect: false },
     });
     if (error) throw new Error(error.message);
   }, []);
