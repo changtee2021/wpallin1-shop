@@ -162,7 +162,6 @@ export function OrderPad({
 
   const [lines, setLines] = useState<OrderPadLine[]>([]);
   const [query, setQuery] = useState("");
-  const [qtyInput, setQtyInput] = useState("1");
   const [suggestions, setSuggestions] = useState<ProductLookup[]>([]);
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -209,7 +208,6 @@ export function OrderPad({
     (product: ProductLookup, qty = 1) => {
       setLines((prev) => mergeLine(prev, product, qty));
       setQuery("");
-      setQtyInput("1");
       setSuggestions([]);
       focusSearch();
     },
@@ -374,7 +372,7 @@ export function OrderPad({
     const sku = parsed.sku;
     if (!sku) return;
 
-    const qty = parsed.qty ?? Math.max(1, Number.parseInt(qtyInput, 10) || 1);
+    const qty = parsed.qty ?? 1;
 
     if (!parsed.qty && query.includes(",") === false) {
       const exact = suggestions.find(
@@ -836,109 +834,41 @@ export function OrderPad({
                 <Label htmlFor="order-sku-search" className="sr-only">
                   SKU
                 </Label>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <div className="relative min-w-0 flex-1">
-                    <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      ref={searchInputRef}
-                      id="order-sku-search"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="พิมพ์ SKU หรือชื่อสินค้า..."
-                      className="min-h-11 pl-9"
-                      autoComplete="off"
-                    />
-                    {suggestions.length > 0 && query.length >= 2 ? (
-                      <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover shadow-md">
-                        {suggestions.map((s) => (
-                          <li key={s.id}>
-                            <button
-                              type="button"
-                              className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                              onClick={() =>
-                                addProduct(
-                                  s,
-                                  Math.max(
-                                    1,
-                                    Number.parseInt(qtyInput, 10) || 1,
-                                  ),
-                                )
-                              }
-                            >
-                              <span>
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {s.sku}
-                                </span>
-                                <span className="ml-2">{s.name}</span>
+                <div className="relative min-w-0">
+                  <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    ref={searchInputRef}
+                    id="order-sku-search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="พิมพ์ SKU หรือชื่อสินค้า..."
+                    className="min-h-11 pl-9"
+                    autoComplete="off"
+                  />
+                  {suggestions.length > 0 && query.length >= 2 ? (
+                    <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover shadow-md">
+                      {suggestions.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                            onClick={() => addProduct(s)}
+                          >
+                            <span>
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {s.sku}
                               </span>
-                              <span className="shrink-0 font-medium text-accent">
-                                {formatPrice(s.price)}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                  <div className="flex gap-2 sm:shrink-0">
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="size-11"
-                        aria-label="ลดจำนวน"
-                        disabled={(Number.parseInt(qtyInput, 10) || 1) <= 1}
-                        onClick={() =>
-                          setQtyInput((prev) =>
-                            String(
-                              Math.max(1, (Number.parseInt(prev, 10) || 1) - 1),
-                            ),
-                          )
-                        }
-                      >
-                        <Minus className="size-4" />
-                      </Button>
-                      <Label htmlFor="order-qty" className="sr-only">
-                        {t("order.qty")}
-                      </Label>
-                      <Input
-                        id="order-qty"
-                        type="number"
-                        min={1}
-                        value={qtyInput}
-                        onChange={(e) => setQtyInput(e.target.value)}
-                        className="h-11 w-14 px-1 text-center text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                        aria-label={t("order.qty")}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="size-11"
-                        aria-label="เพิ่มจำนวน"
-                        onClick={() =>
-                          setQtyInput((prev) =>
-                            String(Math.max(1, (Number.parseInt(prev, 10) || 1) + 1)),
-                          )
-                        }
-                      >
-                        <Plus className="size-4" />
-                      </Button>
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      disabled={busy || !query.trim()}
-                      className="min-h-11 min-w-[5.5rem] flex-1 sm:flex-none"
-                    >
-                      {t("order.add")}
-                    </Button>
-                  </div>
+                              <span className="ml-2">{s.name}</span>
+                            </span>
+                            <span className="shrink-0 font-medium text-accent">
+                              {formatPrice(s.price)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("order.hint")}
-                </p>
                 {searching ? (
                   <p className="text-xs text-muted-foreground">กำลังค้นหา...</p>
                 ) : query.trim().length >= 2 && suggestions.length === 0 ? (

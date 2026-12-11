@@ -30,6 +30,12 @@ test.describe("order pad", () => {
     );
     await expect(page.getByRole("tab", { name: "ประวัติ" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "สั่งบ่อย" })).toBeVisible();
+    await expect(
+      page.getByText("ตัวอย่าง: WR-CUR-001,2 หรือ WR-ROL-001 x 5"),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "เพิ่ม", exact: true })).toHaveCount(
+      0,
+    );
   });
 
   test("paste mode hides clipboard and hint, keeps excel actions", async ({
