@@ -137,8 +137,7 @@ export function ShopHeader() {
                 aria-label="สินค้าทั้งหมด"
                 aria-current={onAllProducts ? "page" : undefined}
                 className={cn(
-                  "group h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15",
-                  user ? "hidden lg:inline-flex" : "inline-flex",
+                  "group hidden h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15 lg:inline-flex",
                   onAllProducts ? "bg-white/15" : "text-white/90",
                 )}
               >
@@ -152,8 +151,7 @@ export function ShopHeader() {
                 aria-label="Custom"
                 aria-current={onCustomShop ? "page" : undefined}
                 className={cn(
-                  "group h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15",
-                  user ? "hidden lg:inline-flex" : "inline-flex",
+                  "group hidden h-11 shrink-0 items-center justify-center overflow-hidden rounded-full px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 active:bg-white/15 lg:inline-flex",
                   onCustomShop ? "bg-white/15" : "text-white/90",
                 )}
               >
@@ -165,11 +163,7 @@ export function ShopHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn(
-                  "relative",
-                  iconButtonClass,
-                  user && "hidden lg:inline-flex",
-                )}
+                className={cn("relative hidden lg:inline-flex", iconButtonClass)}
                 asChild
               >
                 <Link to="/cart" aria-label="ตะกร้าสินค้า">
@@ -189,7 +183,7 @@ export function ShopHeader() {
                 <Link
                   to="/login"
                   search={{ tab: "login", redirect: returnTo }}
-                  className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-sm text-white/85 transition-colors hover:text-white min-[400px]:px-3 min-[400px]:text-[15px]"
+                  className="hidden min-h-11 items-center whitespace-nowrap px-2 text-sm text-white/85 transition-colors hover:text-white min-[400px]:px-3 min-[400px]:text-[15px] lg:inline-flex"
                 >
                   Log in
                 </Link>
