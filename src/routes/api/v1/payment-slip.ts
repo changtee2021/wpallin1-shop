@@ -82,6 +82,9 @@ export const Route = createFileRoute("/api/v1/payment-slip")({
             orderId,
             file,
           );
+          const { markStorefrontDealSlipUploaded } =
+            await import("@/services/wp-storefront-deal.service");
+          await markStorefrontDealSlipUploaded(supabase, orderId);
           return Response.json({ ok: true, fileUrl });
         } catch (err) {
           logUploadFailure("payment-slip", err);

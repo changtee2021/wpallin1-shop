@@ -196,7 +196,9 @@ async function createDeal(
     .limit(1)
     .maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
-  if (existing.data?.id) return existing.data.id as string;
+  if (existing.data?.id) {
+    return { id: existing.data.id as string, originLabel: ORIGIN_LABEL };
+  }
 
   const source = await db.schema("crm").from("lead_sources").upsert(
     {
@@ -370,4 +372,39 @@ async function createDeal(
     throw new Error(deal.error.message);
   }
   return { id: deal.data.id as string, originLabel: sourceLabel };
+}
+
+/** After the customer uploads a slip, flag the ERP shop-order deal so sales sees "รอตรวจสลิป". */
+export async function markStorefrontDealSlipUploaded(
+  shop: ShopClient,
+  orderId: string,
+): Promise<void> {
+  try {
+    const { data } = await shop
+      .from("orders")
+      .select("metadata")
+      .eq("id", orderId)
+      .maybeSingle();
+    const dealId = (data?.metadata as Record<string, unknown> | null)?.erp_deal_id;
+    if (typeof dealId !== "string" || !dealId) return;
+
+    const db = erpAdmin();
+    const deal = await db
+      .schema("crm")
+      .from("deals")
+      .select("meta")
+      .eq("id", dealId)
+      .maybeSingle();
+    if (deal.error) throw new Error(deal.error.message);
+    const meta = {
+      ...((deal.data?.meta as Record<string, unknown> | null) ?? {}),
+      slip_uploaded: true,
+      slip_uploaded_at: new Date().toISOString(),
+    };
+    const updated = await db.schema("crm").from("deals").update({ meta }).eq("id", dealId);
+    if (updated.error) throw new Error(updated.error.message);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "mark slip failed";
+    console.error("[wp-storefront-deal] slip", message);
+  }
 }
