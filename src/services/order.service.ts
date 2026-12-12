@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { getSignedSlipUrl } from "@/services/admin-order.service";
 import { readStoredPeakPay } from "@/services/peak-payment.logic";
 import { lookupErpOrderTrack } from "@/services/erp-order-track.service";
 import type {
@@ -180,6 +181,28 @@ export async function getOrderDetail(
     .limit(1)
     .maybeSingle();
 
+  let slips: OrderDetailDto["slips"] = [];
+  if (payment?.id) {
+    const { data: slipRows } = await supabase
+      .from("payment_slips")
+      .select("id, file_url, uploaded_at, verified")
+      .eq("payment_id", payment.id)
+      .order("uploaded_at", { ascending: false });
+    slips = await Promise.all(
+      (slipRows ?? []).map(async (row) => {
+        const fileUrl = typeof row.file_url === "string" ? row.file_url : "";
+        return {
+          id: row.id as string,
+          uploadedAt: String(row.uploaded_at),
+          verified: Boolean(row.verified),
+          signedUrl: fileUrl
+            ? await getSignedSlipUrl(supabase, fileUrl)
+            : null,
+        };
+      }),
+    );
+  }
+
   const { data: history } = await supabase
     .from("order_status_history")
     .select("id, status, note, created_at")
@@ -302,6 +325,7 @@ export async function getOrderDetail(
     })),
     bankAccounts,
     paymentId: payment?.id ?? null,
+    slips,
     statusHistory: (history ?? []).map((h) => ({
       id: h.id,
       status: h.status,

@@ -87,6 +87,7 @@ import { Route as StoreProjectsSlugRouteImport } from './routes/_store.projects.
 import { Route as StoreShopIndexRouteImport } from './routes/_store.shop.index'
 import { Route as StoreShopSlugRouteImport } from './routes/_store.shop.$slug'
 import { Route as StoreShopCustomRouteImport } from './routes/_store.shop.custom'
+import { Route as AccountOrdersIndexRouteImport } from './routes/account.orders.index'
 import { Route as AccountOrdersOrderIdRouteImport } from './routes/account.orders.$orderId'
 import { Route as AdminInspirationIndexRouteImport } from './routes/admin.inspiration.index'
 import { Route as AdminInspirationMaterialsRouteImport } from './routes/admin.inspiration.materials'
@@ -505,6 +506,11 @@ const StoreShopCustomRoute = StoreShopCustomRouteImport.update({
   path: '/custom',
   getParentRoute: () => StoreShopRoute,
 } as any)
+const AccountOrdersIndexRoute = AccountOrdersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountOrdersRoute,
+} as any)
 const AccountOrdersOrderIdRoute = AccountOrdersOrderIdRouteImport.update({
   id: '/$orderId',
   path: '/$orderId',
@@ -750,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/products/': typeof StoreProductsIndexRoute
   '/projects/': typeof StoreProjectsIndexRoute
   '/shop/': typeof StoreShopIndexRoute
+  '/account/orders/': typeof AccountOrdersIndexRoute
   '/admin/inspiration/': typeof AdminInspirationIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/quotations/': typeof AdminQuotationsIndexRoute
@@ -778,7 +785,6 @@ export interface FileRoutesByTo {
   '/smart-motor': typeof StoreSmartMotorRoute
   '/terms': typeof StoreTermsRoute
   '/account/notifications': typeof AccountNotificationsRoute
-  '/account/orders': typeof AccountOrdersRouteWithChildren
   '/account/quotations': typeof AccountQuotationsRoute
   '/account/tax-invoices': typeof AccountTaxInvoicesRoute
   '/account/wishlist': typeof AccountWishlistRoute
@@ -847,6 +853,7 @@ export interface FileRoutesByTo {
   '/products': typeof StoreProductsIndexRoute
   '/projects': typeof StoreProjectsIndexRoute
   '/shop': typeof StoreShopIndexRoute
+  '/account/orders': typeof AccountOrdersIndexRoute
   '/admin/inspiration': typeof AdminInspirationIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
   '/admin/quotations': typeof AdminQuotationsIndexRoute
@@ -956,6 +963,7 @@ export interface FileRoutesById {
   '/_store/products/': typeof StoreProductsIndexRoute
   '/_store/projects/': typeof StoreProjectsIndexRoute
   '/_store/shop/': typeof StoreShopIndexRoute
+  '/account/orders/': typeof AccountOrdersIndexRoute
   '/admin/inspiration/': typeof AdminInspirationIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/quotations/': typeof AdminQuotationsIndexRoute
@@ -1065,6 +1073,7 @@ export interface FileRouteTypes {
     | '/products/'
     | '/projects/'
     | '/shop/'
+    | '/account/orders/'
     | '/admin/inspiration/'
     | '/admin/products/'
     | '/admin/quotations/'
@@ -1093,7 +1102,6 @@ export interface FileRouteTypes {
     | '/smart-motor'
     | '/terms'
     | '/account/notifications'
-    | '/account/orders'
     | '/account/quotations'
     | '/account/tax-invoices'
     | '/account/wishlist'
@@ -1162,6 +1170,7 @@ export interface FileRouteTypes {
     | '/products'
     | '/projects'
     | '/shop'
+    | '/account/orders'
     | '/admin/inspiration'
     | '/admin/products'
     | '/admin/quotations'
@@ -1270,6 +1279,7 @@ export interface FileRouteTypes {
     | '/_store/products/'
     | '/_store/projects/'
     | '/_store/shop/'
+    | '/account/orders/'
     | '/admin/inspiration/'
     | '/admin/products/'
     | '/admin/quotations/'
@@ -1859,6 +1869,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreShopCustomRouteImport
       parentRoute: typeof StoreShopRoute
     }
+    '/account/orders/': {
+      id: '/account/orders/'
+      path: '/'
+      fullPath: '/account/orders/'
+      preLoaderRoute: typeof AccountOrdersIndexRouteImport
+      parentRoute: typeof AccountOrdersRoute
+    }
     '/account/orders/$orderId': {
       id: '/account/orders/$orderId'
       path: '/$orderId'
@@ -2173,10 +2190,12 @@ const StoreRouteWithChildren = StoreRoute._addFileChildren(StoreRouteChildren)
 
 interface AccountOrdersRouteChildren {
   AccountOrdersOrderIdRoute: typeof AccountOrdersOrderIdRoute
+  AccountOrdersIndexRoute: typeof AccountOrdersIndexRoute
 }
 
 const AccountOrdersRouteChildren: AccountOrdersRouteChildren = {
   AccountOrdersOrderIdRoute: AccountOrdersOrderIdRoute,
+  AccountOrdersIndexRoute: AccountOrdersIndexRoute,
 }
 
 const AccountOrdersRouteWithChildren = AccountOrdersRoute._addFileChildren(

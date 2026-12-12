@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { OrderPaymentSlipGallery } from "@/components/account/order-payment-slip";
 import { OrderProductThumb } from "@/components/account/order-product-thumb";
 import { OrderTrackBar } from "@/components/account/order-track-bar";
 import { PeakScanPay } from "@/components/checkout/peak-scan-pay";
@@ -33,6 +34,28 @@ import type { OrderDetailDto } from "@/types/api/orders";
 export const Route = createFileRoute("/account/orders/$orderId")({
   component: AccountOrderDetailPage,
 });
+
+function shippingDisplay(order: OrderDetailDto) {
+  const addr = order.shippingAddress;
+  const name = String(
+    addr?.recipient_name ??
+      addr?.recipientName ??
+      order.customerName ??
+      "",
+  );
+  const street = addr
+    ? [
+        addr.line1,
+        addr.line2,
+        addr.district,
+        addr.province,
+        addr.postal_code ?? addr.postalCode,
+      ]
+        .filter((part) => typeof part === "string" && part.trim())
+        .join(" ")
+    : "";
+  return { name, street };
+}
 
 const statusLabels: Record<string, string> = {
   pending_payment: "รอชำระ",
@@ -158,6 +181,7 @@ function AccountOrderDetailPage() {
     order.paymentStatus,
     order.status,
   );
+  const ship = shippingDisplay(order);
 
   return (
     <div>
@@ -168,6 +192,114 @@ function AccountOrderDetailPage() {
       />
 
       <div className="space-y-4">
+        <Card>
+          <CardContent className="space-y-4 p-4">
+            <h2 className="font-semibold">ติดตามสถานะคำสั่งซื้อ</h2>
+            <OrderTrackBar
+              currentIndex={resolveOrderTrackIndex({
+                status: order.status,
+                hasErpDeal: Boolean(order.erpTrack?.dealId),
+                soStatus: order.erpTrack?.soStatus,
+                jobStatuses:
+                  order.erpTrack?.jobs.map((job) => job.status) ?? [],
+                productionStepStatuses: order.productionSteps.map(
+                  (step) => step.status,
+                ),
+              })}
+              cancelled={order.status === "cancelled"}
+            />
+            {order.erpTrack?.dealNumber ? (
+              <p className="text-xs text-muted-foreground">
+                Deal {order.erpTrack.dealNumber}
+              </p>
+            ) : null}
+            {order.statusHistory.length > 0 && (
+              <div className="space-y-1.5 border-t pt-3">
+                {order.statusHistory.map((h) => (
+                  <div key={h.id} className="text-sm text-muted-foreground">
+                    {formatDate(h.createdAt)} —{" "}
+                    {statusLabels[h.status] ?? h.status}
+                    {h.note ? ` (${h.note})` : ""}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardContent className="space-y-1 p-4 text-sm">
+              <h2 className="font-semibold">ที่อยู่จัดส่ง</h2>
+              {ship.name || ship.street ? (
+                <>
+                  {ship.name ? <p>{ship.name}</p> : null}
+                  {order.customerPhone ? (
+                    <p className="text-muted-foreground">
+                      {order.customerPhone}
+                    </p>
+                  ) : null}
+                  {ship.street ? (
+                    <p className="text-muted-foreground">{ship.street}</p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="text-muted-foreground">ไม่มีที่อยู่จัดส่ง</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <h2 className="font-semibold">สลิปโอนเงิน</h2>
+              {order.peakPay ? (
+                <PeakScanPay
+                  orderId={order.id}
+                  peakPay={order.peakPay}
+                  paid={order.paymentStatus === "paid"}
+                  session={session}
+                  onPaid={() => void load()}
+                />
+              ) : null}
+              {canUploadSlip && order.bankAccounts.length > 0 ? (
+                <div className="space-y-2 text-sm">
+                  <p className="font-medium">ใช้บัญชีนี้โอน แล้วอัปสลิป</p>
+                  {order.bankAccounts.map((b) => (
+                    <div key={b.account_no} className="rounded border p-3">
+                      <p>{b.bank}</p>
+                      <p className="font-mono">{b.account_no}</p>
+                      <p>{b.account_name}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {order.slips.length > 0 ? (
+                <OrderPaymentSlipGallery slips={order.slips} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  ยังไม่มีสลิปโอนเงิน
+                </p>
+              )}
+              {canUploadSlip ? (
+                <div className="space-y-2">
+                  <Label htmlFor="slip">
+                    {order.slips.length > 0
+                      ? "อัปโหลดสลิปเพิ่ม"
+                      : "อัปโหลดสลิปโอนเงิน"}
+                  </Label>
+                  <Input
+                    id="slip"
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    onChange={(e) => void handleSlipUpload(e)}
+                  />
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardContent className="space-y-4 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -220,46 +352,6 @@ function AccountOrderDetailPage() {
             </div>
           </CardContent>
         </Card>
-
-        {order.peakPay ? (
-          <PeakScanPay
-            orderId={order.id}
-            peakPay={order.peakPay}
-            paid={order.paymentStatus === "paid"}
-            session={session}
-            onPaid={() => void load()}
-          />
-        ) : null}
-
-        {order.bankAccounts.length > 0 && (
-          <Card>
-            <CardContent className="space-y-2 p-4 text-sm">
-              <h2 className="font-semibold">ใช้บัญชีนี้โอน แล้วอัปสลิป</h2>
-              {order.bankAccounts.map((b) => (
-                <div key={b.account_no} className="rounded border p-3">
-                  <p>{b.bank}</p>
-                  <p className="font-mono">{b.account_no}</p>
-                  <p>{b.account_name}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-
-        {canUploadSlip && (
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <Label htmlFor="slip">อัปโหลดสลิปโอนเงิน</Label>
-              <Input
-                id="slip"
-                type="file"
-                accept="image/*"
-                disabled={uploading}
-                onChange={(e) => void handleSlipUpload(e)}
-              />
-            </CardContent>
-          </Card>
-        )}
 
         {showTaxInvoiceSection && (
           <Card>
@@ -314,72 +406,6 @@ function AccountOrderDetailPage() {
             </CardContent>
           </Card>
         )}
-
-        <Card>
-          <CardContent className="space-y-4 p-4">
-            <h2 className="font-semibold">ติดตามสถานะคำสั่งซื้อ</h2>
-            <OrderTrackBar
-              currentIndex={resolveOrderTrackIndex({
-                status: order.status,
-                hasErpDeal: Boolean(order.erpTrack?.dealId),
-                soStatus: order.erpTrack?.soStatus,
-                jobStatuses:
-                  order.erpTrack?.jobs.map((job) => job.status) ?? [],
-                productionStepStatuses: order.productionSteps.map(
-                  (step) => step.status,
-                ),
-              })}
-              cancelled={order.status === "cancelled"}
-            />
-            {order.erpTrack?.dealNumber ? (
-              <p className="text-xs text-muted-foreground">
-                Deal {order.erpTrack.dealNumber}
-              </p>
-            ) : null}
-            {order.statusHistory.length > 0 && (
-              <div className="space-y-1.5 border-t pt-3">
-                {order.statusHistory.map((h) => (
-                  <div key={h.id} className="text-sm text-muted-foreground">
-                    {formatDate(h.createdAt)} —{" "}
-                    {statusLabels[h.status] ?? h.status}
-                    {h.note ? ` (${h.note})` : ""}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {order.shippingAddress ? (
-          <Card>
-            <CardContent className="space-y-1 p-4 text-sm">
-              <h2 className="font-semibold">ที่อยู่จัดส่ง</h2>
-              <p>
-                {String(
-                  order.shippingAddress.recipient_name ??
-                    order.shippingAddress.recipientName ??
-                    order.customerName ??
-                    "",
-                )}
-              </p>
-              {order.customerPhone ? (
-                <p className="text-muted-foreground">{order.customerPhone}</p>
-              ) : null}
-              <p className="text-muted-foreground">
-                {[
-                  order.shippingAddress.line1,
-                  order.shippingAddress.line2,
-                  order.shippingAddress.district,
-                  order.shippingAddress.province,
-                  order.shippingAddress.postal_code ??
-                    order.shippingAddress.postalCode,
-                ]
-                  .filter((part) => typeof part === "string" && part.trim())
-                  .join(" ")}
-              </p>
-            </CardContent>
-          </Card>
-        ) : null}
 
         {order.fulfillment && (
           <Card className="border-primary/20 bg-primary/5">

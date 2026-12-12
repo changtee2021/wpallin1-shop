@@ -557,9 +557,10 @@ export const fetchOrderDetail = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>
     z.object({ orderId: z.string().uuid() }).parse(input),
   )
-  .handler(async ({ data, context }) =>
-    getOrderDetail(context.supabase, context.userId, data.orderId),
-  );
+  .handler(async ({ data, context }) => {
+    const admin = await getAdminClient();
+    return getOrderDetail(admin, context.userId, data.orderId);
+  });
 
 export const fetchAdminProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

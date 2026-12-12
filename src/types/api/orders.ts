@@ -79,6 +79,13 @@ export type PeakPayDto = {
   amount: number;
 };
 
+export type PaymentSlipDto = {
+  id: string;
+  uploadedAt: string;
+  verified: boolean;
+  signedUrl: string | null;
+};
+
 export type OrderDetailDto = OrderSummaryDto & {
   subtotal: number;
   shippingFee: number;
@@ -94,6 +101,7 @@ export type OrderDetailDto = OrderSummaryDto & {
   items: OrderItemDto[];
   bankAccounts: BankAccountDto[];
   paymentId: string | null;
+  slips: PaymentSlipDto[];
   statusHistory: OrderStatusHistoryDto[];
   productionSteps: ProductionStepDto[];
   requests: OrderRequestDto[];
@@ -123,12 +131,7 @@ export type AdminOrderDetailDto = Omit<
     status: string;
     amount: number;
   } | null;
-  slips: Array<{
-    id: string;
-    uploadedAt: string;
-    verified: boolean;
-    signedUrl: string | null;
-  }>;
+  slips: PaymentSlipDto[];
   statusHistory: OrderStatusHistoryDto[];
   metadata: Record<string, unknown> | null;
   placedByUserId: string | null;
