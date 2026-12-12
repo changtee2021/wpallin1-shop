@@ -1,62 +1,31 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { RequireAuthGate } from "@/components/auth/require-auth-gate";
-import { AppBottomNav } from "@/components/layout/app-bottom-nav";
-import { DealerSidebar } from "@/components/layout/dealer-sidebar";
-import { ShopFooter } from "@/components/shop/shop-footer";
-import { ShopHeader } from "@/components/shop/shop-header";
-import { storeSectionClasses } from "@/components/layout/store-page";
-import { PageLoading } from "@/components/loading";
 import { requireCommerce } from "@/lib/commerce-guard";
 import { COMMERCE_ENABLED } from "@/lib/features";
 
+function partnerSectionFromPath(pathname: string) {
+  if (pathname.includes("/catalog")) return "catalog";
+  if (pathname.includes("/wallet")) return "wallet";
+  if (pathname.includes("/quotations")) return "quotes";
+  return "overview";
+}
+
 export const Route = createFileRoute("/dealer")({
-  // With commerce off the guard must run on the server so the redirect happens before hydration.
   ssr: !COMMERCE_ENABLED,
-  beforeLoad: requireCommerce,
+  beforeLoad: (ctx) => {
+    requireCommerce();
+    throw redirect({
+      to: "/account",
+      search: {
+        tab: "partner",
+        partner: partnerSectionFromPath(ctx.location.pathname),
+      },
+    });
+  },
   head: () => ({
     meta: [{ name: "robots", content: "noindex, nofollow" }],
   }),
-  component: DealerLayout,
+  component: function DealerRedirect() {
+    return null;
+  },
 });
-
-function DealerLoadingShell() {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <ShopHeader />
-      <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
-        <div className={storeSectionClasses()}>
-          <PageLoading variant="dashboard" />
-        </div>
-      </div>
-      <ShopFooter />
-      <AppBottomNav />
-    </div>
-  );
-}
-
-function DealerLayout() {
-  return (
-    <RequireAuthGate requireDealer loadingShell={<DealerLoadingShell />}>
-      <div className="flex min-h-screen flex-col bg-background">
-        <ShopHeader />
-        <div className="flex-1 bg-muted/20 pb-20 lg:pb-0">
-          <div
-            className={storeSectionClasses(
-              "grid gap-6 md:grid-cols-[minmax(0,16rem)_1fr] md:gap-8 lg:gap-10",
-            )}
-          >
-            <div className="hidden md:block">
-              <DealerSidebar />
-            </div>
-            <div id="main-content" className="min-w-0" tabIndex={-1}>
-              <Outlet />
-            </div>
-          </div>
-        </div>
-        <ShopFooter />
-        <AppBottomNav />
-      </div>
-    </RequireAuthGate>
-  );
-}

@@ -10,6 +10,13 @@ export type OrderStatus =
 export type PaymentStatus =
   "unpaid" | "awaiting_verification" | "paid" | "failed";
 
+export type OrderItemPreviewDto = {
+  productName: string;
+  sku: string | null;
+  qty: number;
+  imageUrl: string | null;
+};
+
 export type OrderSummaryDto = {
   id: string;
   orderNumber: string;
@@ -17,6 +24,9 @@ export type OrderSummaryDto = {
   paymentStatus: PaymentStatus;
   grandTotal: number;
   createdAt: string;
+  itemsPreview?: OrderItemPreviewDto[];
+  itemCount?: number;
+  soNumber?: string | null;
 };
 
 export type OrderItemDto = {
@@ -27,6 +37,7 @@ export type OrderItemDto = {
   qty: number;
   unitPrice: number;
   lineTotal: number;
+  imageUrl?: string | null;
 };
 
 export type BankAccountDto = {
@@ -87,6 +98,13 @@ export type OrderDetailDto = OrderSummaryDto & {
   productionSteps: ProductionStepDto[];
   requests: OrderRequestDto[];
   peakPay: PeakPayDto | null;
+  erpTrack?: {
+    dealId: string | null;
+    dealNumber: string | null;
+    soNumber: string | null;
+    soStatus: string | null;
+    jobs: { number: string; status: string }[];
+  } | null;
 };
 
 export type AdminOrderSummaryDto = OrderSummaryDto & {

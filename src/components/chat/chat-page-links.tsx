@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Piece =
-  | { kind: "text"; text: string }
-  | { kind: "link"; text: string; href: string };
+  { kind: "text"; text: string } | { kind: "link"; text: string; href: string };
 
 const PAGE_TOKEN =
   /«[^»\n]{1,40}»\s*\(\s*(\/[a-z0-9][a-z0-9/_-]*)\s*\)|หน้า\s+[^\s(\n]{1,24}\s*\(\s*(\/[a-z0-9][a-z0-9/_-]*)\s*\)|(\/(?:account|dealer|shop|cart|checkout|login|signup|configurator|chat)(?:\/[a-z0-9][a-z0-9_-]*)*)|(ที่อยู่และภาษี|หน้าชำระเงิน|หน้าออเดอร์)/gi;
 
 const PHRASE_HREF: Record<string, string> = {
-  ที่อยู่และภาษี: "/account?tab=settings&section=address-tax#section-tax-invoice",
+  ที่อยู่และภาษี:
+    "/account?tab=settings&section=address-tax#section-tax-invoice",
   หน้าชำระเงิน: "/checkout",
   หน้าออเดอร์: "/account/orders",
 };
@@ -32,12 +32,14 @@ export function linkifyChatBody(text: string): Piece[] {
     pieces.push({ kind: "link", text: match[0], href });
     cursor = index + match[0].length;
   }
-  if (cursor < text.length) pieces.push({ kind: "text", text: text.slice(cursor) });
+  if (cursor < text.length)
+    pieces.push({ kind: "text", text: text.slice(cursor) });
   return pieces;
 }
 
 function resolveChatHref(path: string): string {
-  if (path === "/configurator" || path.startsWith("/configurator/")) return "/shop/custom";
+  if (path === "/configurator" || path.startsWith("/configurator/"))
+    return "/shop/custom";
   return path;
 }
 
@@ -63,7 +65,11 @@ export function ChatPageLink({
   const hash = url.hash.replace(/^#/, "");
 
   if (path === "/account") {
-    const tab = url.searchParams.get("tab") === "settings" ? "settings" : "dashboard";
+    const tabParam = url.searchParams.get("tab");
+    const tab =
+      tabParam === "settings" || tabParam === "partner"
+        ? tabParam
+        : "dashboard";
     const sectionParam = url.searchParams.get("section");
     const section =
       sectionParam === "address-tax" ||
@@ -72,10 +78,17 @@ export function ChatPageLink({
       sectionParam === "personal"
         ? sectionParam
         : "personal";
+    const partnerParam = url.searchParams.get("partner");
+    const partner =
+      partnerParam === "catalog" ||
+      partnerParam === "wallet" ||
+      partnerParam === "quotes"
+        ? partnerParam
+        : "overview";
     return (
       <Link
         to="/account"
-        search={{ tab, section }}
+        search={{ tab, section, partner }}
         hash={hash || undefined}
         className={className}
       >

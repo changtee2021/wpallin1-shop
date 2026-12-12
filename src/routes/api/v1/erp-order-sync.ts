@@ -23,6 +23,8 @@ const syncPayloadSchema = z.object({
   driverName: z.string().max(120).nullable().optional(),
   driverPhone: z.string().max(40).nullable().optional(),
   note: z.string().max(300).optional(),
+  soNumber: z.string().max(80).nullable().optional(),
+  jobNumbers: z.array(z.string().max(80)).optional(),
 });
 
 const STATUS_NOTES: Record<string, string> = {
@@ -70,7 +72,7 @@ export const Route = createFileRoute("/api/v1/erp-order-sync")({
           );
         }
 
-        let query = supabaseAdmin.from("orders").select("id, status");
+        let query = supabaseAdmin.from("orders").select("id, status, metadata");
         if (body.orderId) query = query.eq("id", body.orderId);
         else query = query.eq("order_number", body.orderNumber!);
 
@@ -84,12 +86,32 @@ export const Route = createFileRoute("/api/v1/erp-order-sync")({
           patch.status = body.status;
           if (body.status === "paid") patch.payment_status = "paid";
         }
-        if (body.fulfillment !== undefined) patch.fulfillment = body.fulfillment;
-        if (body.carrierName !== undefined) patch.carrier_name = body.carrierName;
+        if (body.fulfillment !== undefined)
+          patch.fulfillment = body.fulfillment;
+        if (body.carrierName !== undefined)
+          patch.carrier_name = body.carrierName;
         if (body.trackingNumber !== undefined)
           patch.tracking_number = body.trackingNumber;
         if (body.driverName !== undefined) patch.driver_name = body.driverName;
-        if (body.driverPhone !== undefined) patch.driver_phone = body.driverPhone;
+        if (body.driverPhone !== undefined)
+          patch.driver_phone = body.driverPhone;
+        if (body.soNumber !== undefined || body.jobNumbers !== undefined) {
+          const prevMeta =
+            order.metadata &&
+            typeof order.metadata === "object" &&
+            !Array.isArray(order.metadata)
+              ? (order.metadata as Record<string, unknown>)
+              : {};
+          patch.metadata = {
+            ...prevMeta,
+            ...(body.soNumber !== undefined
+              ? { erp_so_number: body.soNumber }
+              : {}),
+            ...(body.jobNumbers !== undefined
+              ? { erp_job_numbers: body.jobNumbers }
+              : {}),
+          };
+        }
 
         if (Object.keys(patch).length > 0) {
           const { error: updErr } = await supabaseAdmin
@@ -105,7 +127,8 @@ export const Route = createFileRoute("/api/v1/erp-order-sync")({
           await supabaseAdmin.from("order_status_history").insert({
             order_id: order.id,
             status: body.status,
-            note: body.note ?? STATUS_NOTES[body.status] ?? "อัปเดตสถานะจาก ERP",
+            note:
+              body.note ?? STATUS_NOTES[body.status] ?? "อัปเดตสถานะจาก ERP",
           });
         }
 

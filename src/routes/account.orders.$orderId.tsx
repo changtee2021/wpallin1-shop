@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { OrderProductThumb } from "@/components/account/order-product-thumb";
+import { OrderTrackBar } from "@/components/account/order-track-bar";
 import { PeakScanPay } from "@/components/checkout/peak-scan-pay";
 import { PageLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
@@ -24,6 +26,7 @@ import { isOrderEligibleForTaxInvoice } from "@/services/tax-invoice.service";
 import type { OrderTaxInvoiceDto } from "@/services/tax-invoice.service";
 import { authServerFnOptions } from "@/lib/server-fn-auth";
 import { formatDate, formatPrice } from "@/lib/format";
+import { resolveOrderTrackIndex } from "@/lib/order-track";
 import { useT } from "@/i18n";
 import type { OrderDetailDto } from "@/types/api/orders";
 
@@ -151,17 +154,47 @@ function AccountOrderDetailPage() {
 
       <div className="space-y-4">
         <Card>
-          <CardContent className="space-y-3 p-4">
-            <h2 className="font-semibold">รายการสินค้า</h2>
+          <CardContent className="space-y-4 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">รายการสินค้า</h2>
+                {order.soNumber || order.erpTrack?.soNumber ? (
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    SO {order.erpTrack?.soNumber ?? order.soNumber}
+                  </p>
+                ) : null}
+                {order.erpTrack?.jobs?.length ? (
+                  <p className="font-mono text-xs text-muted-foreground">
+                    JOB{" "}
+                    {order.erpTrack.jobs.map((job) => job.number).join(", ")}
+                  </p>
+                ) : null}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {order.items.length} รายการ
+              </span>
+            </div>
             {order.items.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between border-b pb-2 text-sm last:border-0"
+                className="flex items-start gap-3 border-b pb-3 text-sm last:border-0 last:pb-0"
               >
-                <span>
-                  {item.productName} x{item.qty}
+                <OrderProductThumb
+                  imageUrl={item.imageUrl}
+                  alt={item.productName}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{item.productName}</p>
+                  {item.sku ? (
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {item.sku}
+                    </p>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">x{item.qty}</p>
+                </div>
+                <span className="shrink-0 tabular-nums">
+                  {formatPrice(item.lineTotal)}
                 </span>
-                <span>{formatPrice(item.lineTotal)}</span>
               </div>
             ))}
             <div className="flex justify-between font-bold">
@@ -270,50 +303,24 @@ function AccountOrderDetailPage() {
         <Card>
           <CardContent className="space-y-4 p-4">
             <h2 className="font-semibold">ติดตามสถานะคำสั่งซื้อ</h2>
-            {order.status === "cancelled" ? (
-              <p className="text-sm font-medium text-destructive">
-                คำสั่งซื้อนี้ถูกยกเลิกแล้ว
+            <OrderTrackBar
+              currentIndex={resolveOrderTrackIndex({
+                status: order.status,
+                hasErpDeal: Boolean(order.erpTrack?.dealId),
+                soStatus: order.erpTrack?.soStatus,
+                jobStatuses:
+                  order.erpTrack?.jobs.map((job) => job.status) ?? [],
+                productionStepStatuses: order.productionSteps.map(
+                  (step) => step.status,
+                ),
+              })}
+              cancelled={order.status === "cancelled"}
+            />
+            {order.erpTrack?.dealNumber ? (
+              <p className="text-xs text-muted-foreground">
+                Deal {order.erpTrack.dealNumber}
               </p>
-            ) : (
-              <ol className="grid grid-cols-5 gap-2 text-center text-xs">
-                {(
-                  [
-                    { key: "pending_payment", label: "รอชำระ" },
-                    { key: "paid", label: "ชำระแล้ว" },
-                    { key: "confirmed", label: "เตรียมของ" },
-                    { key: "shipped", label: "จัดส่งแล้ว" },
-                    { key: "completed", label: "สำเร็จ" },
-                  ] as const
-                ).map((step, idx) => {
-                  const rank: Record<string, number> = {
-                    pending_payment: 0,
-                    awaiting_payment_verification: 0,
-                    paid: 1,
-                    confirmed: 2,
-                    shipped: 3,
-                    completed: 4,
-                  };
-                  const currentRank = rank[order.status] ?? 0;
-                  const done = idx <= currentRank;
-                  return (
-                    <li key={step.key} className="flex flex-col items-center gap-1.5">
-                      <span
-                        className={`flex size-6 items-center justify-center rounded-full text-[11px] font-semibold ${
-                          done
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <span className={done ? "font-medium text-foreground" : "text-muted-foreground"}>
-                        {step.label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
+            ) : null}
             {order.statusHistory.length > 0 && (
               <div className="space-y-1.5 border-t pt-3">
                 {order.statusHistory.map((h) => (
@@ -327,6 +334,37 @@ function AccountOrderDetailPage() {
             )}
           </CardContent>
         </Card>
+
+        {order.shippingAddress ? (
+          <Card>
+            <CardContent className="space-y-1 p-4 text-sm">
+              <h2 className="font-semibold">ที่อยู่จัดส่ง</h2>
+              <p>
+                {String(
+                  order.shippingAddress.recipient_name ??
+                    order.shippingAddress.recipientName ??
+                    order.customerName ??
+                    "",
+                )}
+              </p>
+              {order.customerPhone ? (
+                <p className="text-muted-foreground">{order.customerPhone}</p>
+              ) : null}
+              <p className="text-muted-foreground">
+                {[
+                  order.shippingAddress.line1,
+                  order.shippingAddress.line2,
+                  order.shippingAddress.district,
+                  order.shippingAddress.province,
+                  order.shippingAddress.postal_code ??
+                    order.shippingAddress.postalCode,
+                ]
+                  .filter((part) => typeof part === "string" && part.trim())
+                  .join(" ")}
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
 
         {order.fulfillment && (
           <Card className="border-primary/20 bg-primary/5">
@@ -353,7 +391,9 @@ function AccountOrderDetailPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      void navigator.clipboard?.writeText(order.trackingNumber!);
+                      void navigator.clipboard?.writeText(
+                        order.trackingNumber!,
+                      );
                       toast.success("คัดลอกเลขพัสดุแล้ว");
                     }}
                   >
@@ -387,7 +427,8 @@ function AccountOrderDetailPage() {
               <h2 className="font-semibold">การยกเลิกและคืนสินค้า</h2>
               {isDealer ? (
                 <p className="text-muted-foreground">
-                  สำหรับลูกค้าตัวแทน กรุณาติดต่อเซลล์ผู้ดูแลเพื่อดำเนินการยกเลิกหรือคืนสินค้า
+                  สำหรับลูกค้าตัวแทน
+                  กรุณาติดต่อเซลล์ผู้ดูแลเพื่อดำเนินการยกเลิกหรือคืนสินค้า
                 </p>
               ) : order.status === "pending_payment" ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -409,7 +450,9 @@ function AccountOrderDetailPage() {
                         await load();
                       } catch (err) {
                         toast.error(
-                          err instanceof Error ? err.message : "ยกเลิกไม่สำเร็จ",
+                          err instanceof Error
+                            ? err.message
+                            : "ยกเลิกไม่สำเร็จ",
                         );
                       } finally {
                         setCancelling(false);
@@ -426,17 +469,22 @@ function AccountOrderDetailPage() {
                       size="sm"
                       variant="outline"
                       onClick={() =>
-                        setRequestType(requestType === "cancel" ? null : "cancel")
+                        setRequestType(
+                          requestType === "cancel" ? null : "cancel",
+                        )
                       }
                     >
                       ขอยกเลิกคำสั่งซื้อ
                     </Button>
-                    {(order.status === "shipped" || order.status === "completed") && (
+                    {(order.status === "shipped" ||
+                      order.status === "completed") && (
                       <Button
                         size="sm"
                         variant="outline"
                         onClick={() =>
-                          setRequestType(requestType === "return" ? null : "return")
+                          setRequestType(
+                            requestType === "return" ? null : "return",
+                          )
                         }
                       >
                         ขอคืนสินค้า
@@ -459,7 +507,9 @@ function AccountOrderDetailPage() {
                       />
                       <Button
                         size="sm"
-                        disabled={submittingRequest || requestReason.trim().length < 3}
+                        disabled={
+                          submittingRequest || requestReason.trim().length < 3
+                        }
                         onClick={async () => {
                           setSubmittingRequest(true);
                           try {
@@ -478,7 +528,9 @@ function AccountOrderDetailPage() {
                             await load();
                           } catch (err) {
                             toast.error(
-                              err instanceof Error ? err.message : "ส่งคำขอไม่สำเร็จ",
+                              err instanceof Error
+                                ? err.message
+                                : "ส่งคำขอไม่สำเร็จ",
                             );
                           } finally {
                             setSubmittingRequest(false);
@@ -501,8 +553,10 @@ function AccountOrderDetailPage() {
                       className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
                     >
                       <span>
-                        {req.requestType === "cancel" ? "ขอยกเลิก" : "ขอคืนสินค้า"}:{" "}
-                        {req.reason}
+                        {req.requestType === "cancel"
+                          ? "ขอยกเลิก"
+                          : "ขอคืนสินค้า"}
+                        : {req.reason}
                       </span>
                       <Badge variant="secondary">{req.status}</Badge>
                     </div>

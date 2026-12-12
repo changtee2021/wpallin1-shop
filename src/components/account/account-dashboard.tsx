@@ -170,7 +170,9 @@ export function AccountDashboard({
       if (res.alreadyVerified) {
         toast.success("อีเมลนี้ยืนยันแล้ว");
       } else if (!res.sent) {
-        toast.error("ระบบส่งอีเมลยังไม่พร้อมใช้งาน (ยังไม่ได้ตั้งค่า RESEND_API_KEY / EMAIL_FROM)");
+        toast.error(
+          "ระบบส่งอีเมลยังไม่พร้อมใช้งาน (ยังไม่ได้ตั้งค่า RESEND_API_KEY / EMAIL_FROM)",
+        );
       } else {
         toast.success(`ส่งลิงก์ยืนยันไปที่ ${user?.email} แล้ว`);
       }
@@ -221,10 +223,7 @@ export function AccountDashboard({
                   )}
                   <div className="min-w-0">
                     <p
-                      className={cn(
-                        "font-medium",
-                        item.done && "line-through",
-                      )}
+                      className={cn("font-medium", item.done && "line-through")}
                     >
                       {item.title}
                     </p>
@@ -395,7 +394,13 @@ export function AccountDashboard({
                   <div className="min-w-0">
                     <p className="font-medium">{order.orderNumber}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(order.createdAt)}
+                      {order.itemsPreview?.[0]?.productName
+                        ? `${order.itemsPreview[0].productName}${
+                            (order.itemCount ?? 0) > 1
+                              ? ` · อีก ${(order.itemCount ?? 1) - 1} รายการ`
+                              : ""
+                          }`
+                        : formatDate(order.createdAt)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

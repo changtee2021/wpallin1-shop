@@ -86,12 +86,19 @@ export function useAppNavItems(cartCount = 0): AppNavItem[] {
         label: "ออเดอร์",
         icon: Package,
       },
-      { id: "catalog", to: "/dealer/catalog", label: "แคตตาล็อก", icon: Store },
+      {
+        id: "catalog",
+        to: "/account",
+        label: "แคตตาล็อก",
+        icon: Store,
+        search: { tab: "partner", partner: "catalog" },
+      },
       {
         id: "quotes",
-        to: "/dealer/quotations",
+        to: "/account",
         label: "ใบเสนอ",
         icon: FileText,
+        search: { tab: "partner", partner: "quotes" },
       },
       {
         id: "more",
@@ -172,7 +179,8 @@ export function useAppNavActive(item: AppNavItem): boolean {
   const { pathname } = useLocation();
   const matchRoute = useMatchRoute();
   if (item.id === "shop") return pathname === "/shop";
-  if (item.id === "custom") return pathname === "/shop/custom" || pathname.startsWith("/shop/custom/");
+  if (item.id === "custom")
+    return pathname === "/shop/custom" || pathname.startsWith("/shop/custom/");
   if (item.isMore) return false;
   if (item.isAccountMenu) {
     return !!matchRoute({ to: "/account", fuzzy: true });

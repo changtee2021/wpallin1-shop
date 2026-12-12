@@ -1,5 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowUpRight, LayoutGrid, MessageCircle, ShoppingCart, SwatchBook } from "lucide-react";
+import {
+  ArrowUpRight,
+  LayoutGrid,
+  MessageCircle,
+  ShoppingCart,
+  SwatchBook,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AccountMenuButton } from "@/components/account/account-menu-button";
@@ -42,7 +48,8 @@ function DealerCodeTag() {
   if (!account?.dealerCode) return null;
   return (
     <Link
-      to="/dealer"
+      to="/account"
+      search={{ tab: "partner", partner: "overview" }}
       className="mr-1 hidden min-h-11 items-center gap-2 rounded-full px-3 text-white/85 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
     >
       <span aria-hidden className="size-1.5 rounded-full bg-accent" />
@@ -61,7 +68,8 @@ export function ShopHeader() {
   });
   const onAllProducts = useLocation({
     select: (location) =>
-      location.pathname === "/shop" && location.searchStr.includes("browse=all"),
+      location.pathname === "/shop" &&
+      location.searchStr.includes("browse=all"),
   });
   const onChat = useLocation({
     select: (location) =>
@@ -163,7 +171,10 @@ export function ShopHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn("relative hidden lg:inline-flex", iconButtonClass)}
+                className={cn(
+                  "relative hidden lg:inline-flex",
+                  iconButtonClass,
+                )}
                 asChild
               >
                 <Link to="/cart" aria-label="ตะกร้าสินค้า">

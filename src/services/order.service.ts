@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { readStoredPeakPay } from "@/services/peak-payment.logic";
-import type { OrderDetailDto, OrderItemDto, OrderSummaryDto } from "@/types/api/orders";
+import { lookupErpOrderTrack } from "@/services/erp-order-track.service";
+import type {
+  OrderDetailDto,
+  OrderItemDto,
+  OrderSummaryDto,
+} from "@/types/api/orders";
 
 export async function listUserOrders(
   supabase: SupabaseClient,
@@ -9,20 +14,88 @@ export async function listUserOrders(
 ): Promise<OrderSummaryDto[]> {
   const { data, error } = await supabase
     .from("orders")
-    .select("id, order_number, status, payment_status, grand_total, created_at")
+    .select(
+      "id, order_number, status, payment_status, grand_total, created_at, metadata",
+    )
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    orderNumber: row.order_number,
-    status: row.status as OrderSummaryDto["status"],
-    paymentStatus: row.payment_status as OrderSummaryDto["paymentStatus"],
-    grandTotal: Number(row.grand_total),
-    createdAt: row.created_at,
-  }));
+  const orders = data ?? [];
+  const orderIds = orders.map((row) => row.id as string);
+  const itemsByOrder = new Map<
+    string,
+    {
+      productName: string;
+      sku: string | null;
+      qty: number;
+      imageUrl: string | null;
+    }[]
+  >();
+
+  if (orderIds.length > 0) {
+    const { data: itemRows } = await supabase
+      .from("order_items")
+      .select("order_id, product_id, product_name, sku, qty")
+      .in("order_id", orderIds);
+    const productIds = [
+      ...new Set(
+        (itemRows ?? [])
+          .map((row) =>
+            typeof row.product_id === "string" ? row.product_id : null,
+          )
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const imageByProduct = new Map<string, string | null>();
+    if (productIds.length > 0) {
+      const { data: products } = await supabase
+        .from("products")
+        .select("id, image_url")
+        .in("id", productIds);
+      for (const product of products ?? []) {
+        imageByProduct.set(
+          product.id as string,
+          typeof product.image_url === "string" ? product.image_url : null,
+        );
+      }
+    }
+    for (const row of itemRows ?? []) {
+      const oid = row.order_id as string;
+      const list = itemsByOrder.get(oid) ?? [];
+      list.push({
+        productName: String(row.product_name ?? ""),
+        sku: (row.sku as string | null) ?? null,
+        qty: Number(row.qty),
+        imageUrl: imageByProduct.get(row.product_id as string) ?? null,
+      });
+      itemsByOrder.set(oid, list);
+    }
+  }
+
+  return orders.map((row) => {
+    const preview = itemsByOrder.get(row.id as string) ?? [];
+    const meta = asMeta(row.metadata);
+    return {
+      id: row.id,
+      orderNumber: row.order_number,
+      status: row.status as OrderSummaryDto["status"],
+      paymentStatus: row.payment_status as OrderSummaryDto["paymentStatus"],
+      grandTotal: Number(row.grand_total),
+      createdAt: row.created_at,
+      itemsPreview: preview.slice(0, 3),
+      itemCount: preview.length,
+      soNumber:
+        typeof meta?.erp_so_number === "string" ? meta.erp_so_number : null,
+    };
+  });
+}
+
+function asMeta(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 export async function getOrderLineItems(
@@ -76,6 +149,29 @@ export async function getOrderDetail(
     .select("id, product_id, product_name, sku, qty, unit_price, line_total")
     .eq("order_id", orderId);
 
+  const itemProductIds = [
+    ...new Set(
+      (items ?? [])
+        .map((row) =>
+          typeof row.product_id === "string" ? row.product_id : null,
+        )
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const imageByProduct = new Map<string, string | null>();
+  if (itemProductIds.length > 0) {
+    const { data: products } = await supabase
+      .from("products")
+      .select("id, image_url")
+      .in("id", itemProductIds);
+    for (const product of products ?? []) {
+      imageByProduct.set(
+        product.id as string,
+        typeof product.image_url === "string" ? product.image_url : null,
+      );
+    }
+  }
+
   const { data: payment } = await supabase
     .from("payments")
     .select("id")
@@ -124,7 +220,9 @@ export async function getOrderDetail(
   let requests: OrderDetailDto["requests"] = [];
   const { data: reqRows, error: reqErr } = await supabase
     .from("order_requests")
-    .select("id, request_type, customer_channel, status, reason, staff_note, created_at")
+    .select(
+      "id, request_type, customer_channel, status, reason, staff_note, created_at",
+    )
     .eq("order_id", orderId)
     .order("created_at", { ascending: false });
   if (!reqErr && reqRows) {
@@ -138,6 +236,41 @@ export async function getOrderDetail(
       createdAt: r.created_at,
     }));
   }
+
+  const meta = asMeta(order.metadata);
+  const cachedSoNumber =
+    typeof meta?.erp_so_number === "string" ? meta.erp_so_number : null;
+  const dealId =
+    typeof meta?.erp_deal_id === "string" ? meta.erp_deal_id : null;
+  const lookedUp = await lookupErpOrderTrack({
+    shopOrderNumber: String(order.order_number ?? ""),
+    dealId,
+  });
+  const cachedJobs = Array.isArray(meta?.erp_job_numbers)
+    ? meta.erp_job_numbers
+        .filter(
+          (value): value is string =>
+            typeof value === "string" && value.trim().length > 0,
+        )
+        .map((number) => ({ number, status: "planned" }))
+    : [];
+  const erpTrack = lookedUp
+    ? {
+        dealId: lookedUp.dealId,
+        dealNumber: lookedUp.dealNumber,
+        soNumber: lookedUp.soNumber ?? cachedSoNumber,
+        soStatus: lookedUp.soStatus,
+        jobs: lookedUp.jobs.length > 0 ? lookedUp.jobs : cachedJobs,
+      }
+    : dealId || cachedSoNumber || cachedJobs.length > 0
+      ? {
+          dealId,
+          dealNumber: null,
+          soNumber: cachedSoNumber,
+          soStatus: null,
+          jobs: cachedJobs,
+        }
+      : null;
 
   return {
     id: order.id,
@@ -165,6 +298,7 @@ export async function getOrderDetail(
       qty: Number(i.qty),
       unitPrice: Number(i.unit_price),
       lineTotal: Number(i.line_total),
+      imageUrl: imageByProduct.get(i.product_id as string) ?? null,
     })),
     bankAccounts,
     paymentId: payment?.id ?? null,
@@ -186,6 +320,15 @@ export async function getOrderDetail(
         amount: stored.amount,
       };
     })(),
+    itemsPreview: (items ?? []).slice(0, 3).map((i) => ({
+      productName: String(i.product_name ?? ""),
+      sku: (i.sku as string | null) ?? null,
+      qty: Number(i.qty),
+      imageUrl: imageByProduct.get(i.product_id as string) ?? null,
+    })),
+    itemCount: (items ?? []).length,
+    soNumber: erpTrack?.soNumber ?? cachedSoNumber,
+    erpTrack,
   };
 }
 
@@ -245,7 +388,9 @@ export async function createOrderRequest(
 
   if (
     input.requestType === "cancel" &&
-    (order.status === "confirmed" || order.status === "shipped" || order.status === "completed")
+    (order.status === "confirmed" ||
+      order.status === "shipped" ||
+      order.status === "completed")
   ) {
     const { data: prodJob } = await supabase
       .from("production_jobs")

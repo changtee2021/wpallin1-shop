@@ -113,7 +113,13 @@ export function AccountProfileSummary({
   // Grouped so each menu entry lives in one place (no duplicate links in the sidebar).
   const partnerItems: SidebarNavItem[] = [
     isDealer
-      ? { to: "/dealer", label: t("nav.dealer"), icon: Store, key: "dealer" }
+      ? {
+          to: "/account",
+          search: { tab: "partner", partner: "overview" },
+          label: "พาร์ทเนอร์",
+          icon: Store,
+          key: "partner",
+        }
       : {
           to: "/dealer/register",
           label: "สมัครตัวแทน",

@@ -137,7 +137,12 @@ export function DealerApplicationBanner({
             </div>
           </div>
           <Button asChild size="sm" className="shrink-0">
-            <Link to="/dealer">เข้าพอร์ทัลตัวแทน</Link>
+            <Link
+              to="/account"
+              search={{ tab: "partner", partner: "overview" }}
+            >
+              เปิดเมนูพาร์ทเนอร์
+            </Link>
           </Button>
         </CardContent>
       </Card>

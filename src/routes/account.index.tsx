@@ -1,13 +1,21 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { AccountDashboard } from "@/components/account/account-dashboard";
 import {
+  PartnerAccountNav,
+  type PartnerSectionId,
+} from "@/components/account/partner-account-nav";
+import {
   AccountSettingsSections,
   type SettingsSectionId,
 } from "@/components/account/account-settings-sections";
+import { DealerCatalogPanel } from "@/components/dealer/dealer-catalog-panel";
+import { DealerDashboardPanel } from "@/components/dealer/dealer-dashboard-panel";
+import { DealerQuotesPanel } from "@/components/dealer/dealer-quotes-panel";
+import { DealerWalletPanel } from "@/components/dealer/dealer-wallet-panel";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageLoading } from "@/components/loading";
 import { Button } from "@/components/ui/button";
@@ -52,12 +60,18 @@ import type { TierProgressDto } from "@/services/tier.service";
 import type { CreditAccountDto } from "@/services/credit.service";
 import type { OrderSummaryDto } from "@/types/api/orders";
 
-const accountTabSchema = z.enum(["dashboard", "settings"]);
+const accountTabSchema = z.enum(["dashboard", "settings", "partner"]);
 const settingsSectionSchema = z.enum([
   "personal",
   "finance",
   "address-tax",
   "system",
+]);
+const partnerSectionSchema = z.enum([
+  "overview",
+  "catalog",
+  "wallet",
+  "quotes",
 ]);
 
 export const Route = createFileRoute("/account/")({
@@ -66,6 +80,9 @@ export const Route = createFileRoute("/account/")({
     section: settingsSectionSchema
       .catch("personal")
       .parse(search.section ?? "personal"),
+    partner: partnerSectionSchema
+      .catch("overview")
+      .parse(search.partner ?? "overview"),
   }),
   component: AccountPage,
 });
@@ -102,8 +119,14 @@ function AccountPage() {
     isDealer,
     isAdmin,
   } = useAuth();
-  const { tab, section: requestedSection } = Route.useSearch();
+  const {
+    tab: requestedTab,
+    section: requestedSection,
+    partner,
+  } = Route.useSearch();
   const isPartnerAccount = isDealer || isAdmin;
+  const tab =
+    requestedTab === "partner" && !isDealer ? "dashboard" : requestedTab;
   // Retail customers have no finance tab; fall back to personal info.
   const section =
     requestedSection === "finance" && !isPartnerAccount
@@ -524,6 +547,12 @@ function AccountPage() {
     "address-tax": "ที่อยู่และภาษี",
     system: "ระบบ",
   };
+  const partnerSectionTitles: Record<PartnerSectionId, string> = {
+    overview: "พาร์ทเนอร์",
+    catalog: "แคตตาล็อกตัวแทน",
+    wallet: "กระเป๋าตัวแทน",
+    quotes: "ใบเสนอราคาตัวแทน",
+  };
 
   return (
     <div>
@@ -531,7 +560,9 @@ function AccountPage() {
         title={
           tab === "settings"
             ? settingsSectionTitles[section]
-            : t("account.dashboard")
+            : tab === "partner"
+              ? partnerSectionTitles[partner]
+              : t("account.dashboard")
         }
       />
 
@@ -543,6 +574,14 @@ function AccountPage() {
           addressCount={addresses.length}
           loading={dashboardLoading}
         />
+      ) : tab === "partner" ? (
+        <div className="space-y-5">
+          <PartnerAccountNav activeSection={partner} />
+          {partner === "overview" ? <DealerDashboardPanel /> : null}
+          {partner === "catalog" ? <DealerCatalogPanel /> : null}
+          {partner === "wallet" ? <DealerWalletPanel /> : null}
+          {partner === "quotes" ? <DealerQuotesPanel /> : null}
+        </div>
       ) : (
         <AccountSettingsSections
           section={section}

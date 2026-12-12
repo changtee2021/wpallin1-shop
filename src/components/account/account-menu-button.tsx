@@ -6,6 +6,7 @@ import {
   LogOut,
   MessageCircle,
   Package,
+  Store,
   User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -45,7 +46,7 @@ export function AccountMenuButton({
 }: AccountMenuButtonProps) {
   const { t } = useT();
   const { locale, setLocale } = useLocaleControl();
-  const { user, session } = useAuth();
+  const { user, session, isDealer } = useAuth();
   const { requestSignOut, SignOutDialog } = useSignOutConfirm();
   const { openChat } = useChatUiSafe();
   const [profile, setProfile] = useState<AccountProfileDto | null>(null);
@@ -165,6 +166,18 @@ export function AccountMenuButton({
             {t("account.orders")}
           </Link>
         </DropdownMenuItem>
+        {isDealer ? (
+          <DropdownMenuItem asChild>
+            <Link
+              to="/account"
+              search={{ tab: "partner", partner: "overview" }}
+              className="cursor-pointer"
+            >
+              <Store />
+              พาร์ทเนอร์
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           className="cursor-pointer"
           onClick={() => setHelpOpen(true)}

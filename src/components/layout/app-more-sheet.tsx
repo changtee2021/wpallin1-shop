@@ -65,9 +65,7 @@ const menuRowClass =
 function storeMenuLinks(user: boolean): MoreLink[] {
   return [
     { to: "/account/wishlist", label: "รายการโปรด", icon: Heart },
-    ...(user
-      ? [{ to: "/chat", label: "แชทกับเรา", icon: MessageCircle }]
-      : []),
+    ...(user ? [{ to: "/chat", label: "แชทกับเรา", icon: MessageCircle }] : []),
     {
       to: "/about",
       label: "เกี่ยวกับเรา",
@@ -113,7 +111,16 @@ function linksForZone(
       { to: "/account/quotations", label: "ใบเสนอราคา", icon: FileText },
       { to: "/account/wishlist", label: "รายการโปรด", icon: Heart },
       { to: "/products", label: "กลับหน้าสินค้า", icon: Store },
-      ...(isDealer ? [{ to: "/dealer", label: "ตัวแทน", icon: Store }] : []),
+      ...(isDealer
+        ? [
+            {
+              to: "/account",
+              label: "พาร์ทเนอร์",
+              icon: Store,
+              search: { tab: "partner", partner: "overview" },
+            },
+          ]
+        : []),
       ...(isAdmin ? [{ to: "/admin", label: "แอดมิน", icon: Shield }] : []),
       {
         label: "help",
@@ -136,7 +143,18 @@ function linksForZone(
 
   if (zone === "dealer") {
     return [
-      { to: "/dealer/wallet", label: "กระเป๋า", icon: Wallet },
+      {
+        to: "/account",
+        label: "พาร์ทเนอร์",
+        icon: Store,
+        search: { tab: "partner", partner: "overview" },
+      },
+      {
+        to: "/account",
+        label: "กระเป๋าตัวแทน",
+        icon: Wallet,
+        search: { tab: "partner", partner: "wallet" },
+      },
       { to: "/account", label: "บัญชี", icon: Settings },
       { to: "/products", label: "สินค้า", icon: Store },
       ...(isAdmin ? [{ to: "/admin", label: "แอดมิน", icon: Shield }] : []),
@@ -175,7 +193,10 @@ function MoreLinkRow({
 }) {
   const icon = (
     <link.icon
-      className={cn("size-5 shrink-0 text-muted-foreground", link.iconClassName)}
+      className={cn(
+        "size-5 shrink-0 text-muted-foreground",
+        link.iconClassName,
+      )}
     />
   );
   const label = (
@@ -307,7 +328,9 @@ export function AppMoreSheet({
 
             {storeLinks
               ? storeLinks.map((link) => (
-                  <Fragment key={`store-${link.href ?? link.action ?? link.to}-${link.label}`}>
+                  <Fragment
+                    key={`store-${link.href ?? link.action ?? link.to}-${link.label}`}
+                  >
                     {link.dividerBefore ? (
                       <div className="my-1 border-t" />
                     ) : null}
@@ -343,11 +366,7 @@ export function AppMoreSheet({
                     {t("nav.logout") ?? "ออกจากระบบ"}
                   </button>
                 ) : (
-                  <Link
-                    to="/login"
-                    className={menuRowClass}
-                    onClick={close}
-                  >
+                  <Link to="/login" className={menuRowClass} onClick={close}>
                     <LogOut className="size-5" />
                     {t("nav.login")}
                   </Link>

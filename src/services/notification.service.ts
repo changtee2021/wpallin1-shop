@@ -67,7 +67,7 @@ const EVENT_COPY: Record<
   dealer_approved: () => ({
     title: "อนุมัติตัวแทนแล้ว",
     body: "เข้าใช้งานพอร์ทัลตัวแทนได้",
-    href: "/dealer",
+    href: "/account?tab=partner&partner=overview",
   }),
   dealer_rejected: (m) => ({
     title: "ใบสมัครตัวแทนไม่ผ่าน",
