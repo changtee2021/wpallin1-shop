@@ -1,7 +1,25 @@
-import { Check } from "lucide-react";
+import {
+  Check,
+  Factory,
+  House,
+  Package,
+  ShoppingBag,
+  Truck,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react";
 
 import { ORDER_TRACK_STEPS, type OrderTrackStepId } from "@/lib/order-track";
 import { cn } from "@/lib/utils";
+
+const STEP_ICONS: Record<OrderTrackStepId, LucideIcon> = {
+  placed: ShoppingBag,
+  sales_received: UserCheck,
+  producing: Factory,
+  produced: Package,
+  shipping: Truck,
+  delivered: House,
+};
 
 export function OrderTrackBar({
   currentIndex,
@@ -23,6 +41,7 @@ export function OrderTrackBar({
       {ORDER_TRACK_STEPS.map((step, idx) => {
         const done = idx <= currentIndex;
         const active = idx === currentIndex;
+        const StepIcon = STEP_ICONS[step.id];
         return (
           <li
             key={step.id as OrderTrackStepId}
@@ -46,7 +65,11 @@ export function OrderTrackBar({
                 active ? "ring-2 ring-emerald-500/40 ring-offset-2" : null,
               )}
             >
-              {done ? <Check className="size-3.5" aria-hidden /> : idx + 1}
+              {done ? (
+                <Check className="size-3.5" aria-hidden />
+              ) : (
+                <StepIcon className="size-3.5" aria-hidden />
+              )}
             </span>
             <span
               className={cn(
