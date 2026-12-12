@@ -31,6 +31,22 @@ export async function lookupErpOrderTrack(input: {
   shopOrderNumber: string;
   dealId?: string | null;
 }): Promise<ErpOrderTrack | null> {
+  try {
+    return await Promise.race([
+      lookupErpOrderTrackInner(input),
+      new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), 2500);
+      }),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+async function lookupErpOrderTrackInner(input: {
+  shopOrderNumber: string;
+  dealId?: string | null;
+}): Promise<ErpOrderTrack | null> {
   const db = erpAdmin();
   if (!db) return null;
 

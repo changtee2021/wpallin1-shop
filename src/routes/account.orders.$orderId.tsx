@@ -60,19 +60,34 @@ function AccountOrderDetailPage() {
   );
   const [requestReason, setRequestReason] = useState("");
   const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   async function load() {
     const authOpts = authServerFnOptions(session);
-    const [orderData, invoiceData] = await Promise.all([
-      fetchOrderDetail({ data: { orderId }, ...authOpts }),
-      fetchOrderTaxInvoice({ data: { orderId }, ...authOpts }),
-    ]);
+    setLoadError(null);
+    const orderData = await fetchOrderDetail({
+      data: { orderId },
+      ...authOpts,
+    });
     setOrder(orderData);
-    setTaxInvoice(invoiceData);
+    try {
+      const invoiceData = await fetchOrderTaxInvoice({
+        data: { orderId },
+        ...authOpts,
+      });
+      setTaxInvoice(invoiceData);
+    } catch {
+      setTaxInvoice(null);
+    }
   }
 
   useEffect(() => {
-    void load().finally(() => setLoading(false));
+    void load()
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : "โหลดไม่สำเร็จ");
+        setOrder(null);
+      })
+      .finally(() => setLoading(false));
   }, [orderId, session]);
 
   async function handleSlipUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -126,7 +141,7 @@ function AccountOrderDetailPage() {
     return (
       <Card>
         <CardContent className="p-8 text-center text-muted-foreground">
-          ไม่พบคำสั่งซื้อ —{" "}
+          {loadError ?? "ไม่พบคำสั่งซื้อ"} —{" "}
           <Link to="/account/orders" className="text-primary underline">
             กลับ
           </Link>
