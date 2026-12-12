@@ -440,12 +440,8 @@ function AccountOrderDetailPage() {
           <Card>
             <CardContent className="space-y-3 p-4 text-sm">
               <h2 className="font-semibold">การยกเลิกและคืนสินค้า</h2>
-              {isDealer ? (
-                <p className="text-muted-foreground">
-                  สำหรับลูกค้าตัวแทน
-                  กรุณาติดต่อเซลล์ผู้ดูแลเพื่อดำเนินการยกเลิกหรือคืนสินค้า
-                </p>
-              ) : order.status === "pending_payment" ? (
+              {order.status === "pending_payment" ||
+              order.status === "awaiting_payment_verification" ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-muted-foreground">
                     ยังไม่ได้ชำระเงิน สามารถยกเลิกคำสั่งซื้อนี้ได้ทันที
@@ -477,6 +473,11 @@ function AccountOrderDetailPage() {
                     {cancelling ? "กำลังยกเลิก..." : "ยกเลิกคำสั่งซื้อ"}
                   </Button>
                 </div>
+              ) : isDealer ? (
+                <p className="text-muted-foreground">
+                  สำหรับลูกค้าตัวแทน
+                  กรุณาติดต่อเซลล์ผู้ดูแลเพื่อดำเนินการยกเลิกหรือคืนสินค้า
+                </p>
               ) : (
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">

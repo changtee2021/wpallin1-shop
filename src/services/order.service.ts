@@ -346,7 +346,10 @@ export async function cancelMyPendingOrder(
     .maybeSingle();
 
   if (error || !order) throw new Error("ไม่พบคำสั่งซื้อ");
-  if (order.status !== "pending_payment") {
+  if (
+    order.status !== "pending_payment" &&
+    order.status !== "awaiting_payment_verification"
+  ) {
     throw new Error("ยกเลิกเองได้เฉพาะคำสั่งซื้อที่ยังไม่ชำระเงิน");
   }
 

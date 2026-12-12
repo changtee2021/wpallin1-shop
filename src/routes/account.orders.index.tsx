@@ -12,6 +12,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useCart } from "@/hooks/use-cart";
 import { fetchMyOrders, reorderFromOrder } from "@/lib/api.functions";
+import { cancelMyOrderFn } from "@/lib/server-fns/order-requests";
 import { getOrCreateCartSessionId } from "@/lib/cart-session";
 import { serializeItemIds, summaryItemIds } from "@/lib/cart-selection";
 import { useAuthServerFnOptions } from "@/lib/server-fn-auth";
@@ -53,6 +54,7 @@ function AccountOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reordering, setReordering] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [activeTab, setActiveTab] = useState<ShopOrderTab>("all");
 
@@ -103,6 +105,23 @@ function AccountOrdersPage() {
       toast.error(err instanceof Error ? err.message : "ไม่สำเร็จ");
     } finally {
       setReordering(null);
+    }
+  }
+
+  async function handleCancel(orderId: string) {
+    setCancelling(orderId);
+    try {
+      await cancelMyOrderFn({
+        data: { orderId },
+        ...authOpts,
+      });
+      toast.success("ยกเลิกคำสั่งซื้อแล้ว");
+      const data = await fetchMyOrders(authOpts);
+      setOrders(data);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "ยกเลิกไม่สำเร็จ");
+    } finally {
+      setCancelling(null);
     }
   }
 
@@ -188,7 +207,9 @@ function AccountOrdersPage() {
                   key={order.id}
                   order={order}
                   reordering={reordering === order.id}
+                  cancelling={cancelling === order.id}
                   onReorder={(id) => void handleReorder(id)}
+                  onCancel={(id) => void handleCancel(id)}
                 />
               ))}
             </div>

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { MouseEvent } from "react";
 
 import { OrderProductThumb } from "@/components/account/order-product-thumb";
 import { Badge } from "@/components/ui/badge";
@@ -19,14 +20,28 @@ const statusLabels: Record<string, string> = {
   cancelled: "ยกเลิกแล้ว",
 };
 
+function canCancelUnpaid(status: OrderSummaryDto["status"]) {
+  return (
+    status === "pending_payment" || status === "awaiting_payment_verification"
+  );
+}
+
+function canReorder(status: OrderSummaryDto["status"]) {
+  return status === "completed" || status === "cancelled";
+}
+
 export function OrderListCard({
   order,
   reordering,
+  cancelling,
   onReorder,
+  onCancel,
 }: {
   order: OrderSummaryDto;
   reordering: boolean;
+  cancelling: boolean;
   onReorder: (orderId: string) => void;
+  onCancel: (orderId: string) => void;
 }) {
   const preview = order.itemsPreview ?? [];
   const extra = Math.max(
@@ -41,6 +56,14 @@ export function OrderListCard({
     order.status === "cancelled"
       ? statusLabels.cancelled
       : orderTrackLabel(trackIndex);
+
+  function onCancelClick(event: MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const ok = window.confirm(`ยกเลิกคำสั่งซื้อ ${order.orderNumber} หรือไม่?`);
+    if (!ok) return;
+    onCancel(order.id);
+  }
 
   return (
     <Card className="overflow-hidden">
@@ -114,29 +137,47 @@ export function OrderListCard({
         </Link>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-4 py-3">
-          <Button
-            size="sm"
-            variant={order.status === "pending_payment" ? "default" : "outline"}
-            asChild
-          >
-            <Link to="/account/orders/$orderId" params={{ orderId: order.id }}>
-              {order.status === "pending_payment"
-                ? "ชำระเงิน / แนบสลิป"
-                : "ดูรายละเอียด"}
-            </Link>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={reordering}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onReorder(order.id);
-            }}
-          >
-            {reordering ? "กำลังเพิ่ม..." : "ซื้ออีกครั้ง"}
-          </Button>
+          {canCancelUnpaid(order.status) ? (
+            <>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={cancelling}
+                onClick={onCancelClick}
+              >
+                {cancelling ? "กำลังยกเลิก..." : "ยกเลิก"}
+              </Button>
+              <Button size="sm" asChild>
+                <Link
+                  to="/account/orders/$orderId"
+                  params={{ orderId: order.id }}
+                >
+                  ชำระเงิน
+                </Link>
+              </Button>
+            </>
+          ) : canReorder(order.status) ? (
+            <Button
+              size="sm"
+              disabled={reordering}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onReorder(order.id);
+              }}
+            >
+              {reordering ? "กำลังเพิ่ม..." : "ซื้ออีกครั้ง"}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                to="/account/orders/$orderId"
+                params={{ orderId: order.id }}
+              >
+                ดูรายละเอียด
+              </Link>
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
