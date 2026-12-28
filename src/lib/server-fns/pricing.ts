@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveMemberPricesForProducts } from "@/services/pricing.service";
 import { getProductById } from "@/services/catalog.service";
 import { quoteWscCustomLine } from "@/services/wsc-custom-quote.service";
+import { syncDoubleRollFabric } from "@/domain/product-options";
 
 export const fetchMemberProductPrices = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -49,7 +50,7 @@ export const quoteCustomProduct = createServerFn({ method: "POST" })
       productId: product.id,
       sku: product.sku,
       groups: product.optionGroups,
-      selected: data.selected,
+      selected: syncDoubleRollFabric(data.selected),
       qty: data.qty,
     });
     return {

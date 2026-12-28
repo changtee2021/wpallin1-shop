@@ -4,6 +4,7 @@ import { validateCartQty } from "@/domain/cart";
 import {
   buildOptionSnapshot,
   optionsSnapshotKey,
+  syncDoubleRollFabric,
   type SelectedProductOptions,
   validateSelectedOptions,
 } from "@/domain/product-options";
@@ -322,6 +323,7 @@ export async function addToCart(
       ? ensureShopProduct(supabase, product)
       : Promise.resolve(),
   ]);
+  selectedOptions = syncDoubleRollFabric(selectedOptions);
   const optionErr = validateSelectedOptions(optionGroups, selectedOptions);
   if (optionErr) throw new Error(optionErr);
 
@@ -542,6 +544,7 @@ export async function updateCartItemOptions(
     throw new Error("สินค้านี้ไม่มีตัวเลือกให้แก้ไข");
   }
 
+  selectedOptions = syncDoubleRollFabric(selectedOptions);
   const optionErr = validateSelectedOptions(optionGroups, selectedOptions);
   if (optionErr) throw new Error(optionErr);
 

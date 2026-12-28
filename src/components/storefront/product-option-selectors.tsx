@@ -1,9 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type {
-  ProductOptionGroupDto,
-  SelectedProductOptions,
+import {
+  syncDoubleRollFabric,
+  visibleOptionGroups,
+  type ProductOptionGroupDto,
+  type SelectedProductOptions,
 } from "@/domain/product-options";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,7 +28,7 @@ export function ProductOptionSelectors({ groups, value, onChange }: Props) {
         </p>
       </div>
       <div className="space-y-5">
-        {chunkOptionGroups(groups).map((row) =>
+        {chunkOptionGroups(visibleOptionGroups(groups, value)).map((row) =>
           row.kind === "numbers" ? (
             <div
               key={row.groups.map((group) => group.groupKey).join("-")}
@@ -101,7 +103,12 @@ function OptionGroup({
                 className="min-h-11 text-base md:text-sm"
                 value={value[group.groupKey] ?? ""}
                 onChange={(event) =>
-                  onChange({ ...value, [group.groupKey]: event.target.value })
+                  onChange(
+                    syncDoubleRollFabric({
+                      ...value,
+                      [group.groupKey]: event.target.value,
+                    }),
+                  )
                 }
               />
             ) : group.choices.length > 12 ? (
@@ -123,7 +130,12 @@ function OptionGroup({
                   className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base md:text-sm"
                   value={value[group.groupKey] ?? ""}
                   onChange={(event) =>
-                    onChange({ ...value, [group.groupKey]: event.target.value })
+                    onChange(
+                      syncDoubleRollFabric({
+                        ...value,
+                        [group.groupKey]: event.target.value,
+                      }),
+                    )
                   }
                 >
                   <option value="">เลือก</option>
@@ -150,7 +162,12 @@ function OptionGroup({
                         : "bg-background hover:border-primary/50 hover:bg-primary/5",
                     )}
                     onClick={() =>
-                      onChange({ ...value, [group.groupKey]: choice.key })
+                      onChange(
+                        syncDoubleRollFabric({
+                          ...value,
+                          [group.groupKey]: choice.key,
+                        }),
+                      )
                     }
                   >
                     <span className="flex min-w-0 items-center gap-3">

@@ -15,6 +15,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
+  defaultSelectedOptions,
+  syncDoubleRollFabric,
   type ProductOptionGroupDto,
   type SelectedProductOptions,
 } from "@/domain/product-options";
@@ -70,13 +72,9 @@ export function CartItemOptionsSheet({
         setOptionGroups(groups);
         const current = item.selectedOptions ?? {};
         if (groups.length && !Object.keys(current).length) {
-          const initial: SelectedProductOptions = {};
-          for (const group of groups) {
-            if (group.choices[0]) {
-              initial[group.groupKey] = group.choices[0].key;
-            }
-          }
-          setSelectedOptions(initial);
+          setSelectedOptions(defaultSelectedOptions(groups));
+        } else {
+          setSelectedOptions(syncDoubleRollFabric(current));
         }
       })
       .catch((err: unknown) => {
@@ -162,7 +160,9 @@ export function CartItemOptionsSheet({
                 <ProductOptionSelectors
                   groups={optionGroups}
                   value={selectedOptions}
-                  onChange={setSelectedOptions}
+                  onChange={(next) =>
+                    setSelectedOptions(syncDoubleRollFabric(next))
+                  }
                 />
               ) : null}
             </>
