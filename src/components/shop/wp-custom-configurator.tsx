@@ -7,7 +7,12 @@ import { ShopOptionDropdown } from "@/components/shop/shop-option-dropdown";
 import { ProductImage } from "@/components/storefront/product-image";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ProductOptionGroupDto, SelectedProductOptions } from "@/domain/product-options";
+import {
+  syncDoubleRollFabric,
+  visibleOptionGroups,
+  type ProductOptionGroupDto,
+  type SelectedProductOptions,
+} from "@/domain/product-options";
 import type { ProductPublicDto } from "@/types/api/products";
 
 const SIZE_KEYS = new Set(["width", "height", "width_mm", "height_mm", "width_cm", "height_cm"]);
@@ -94,7 +99,7 @@ function MeasuredCustomConfigurator({
   actions: ReactNode;
 }) {
   const match = product.smartMatch;
-  const sections = sectionsFor(product.optionGroups);
+  const sections = sectionsFor(visibleOptionGroups(product.optionGroups, selected));
   const [locks, setLocks] = useState<Record<string, boolean>>({});
   const finishKey = match ? selected[match.primaryKey] : undefined;
   const applied = finishKey && match ? match.byFinish[finishKey] : undefined;
@@ -109,7 +114,7 @@ function MeasuredCustomConfigurator({
       next = { ...next, [groupKey]: choiceKey };
       changed = true;
     }
-    if (changed) onChange(next);
+    if (changed) onChange(syncDoubleRollFabric(next));
   }, [applied, locks, onChange, selected]);
 
   const width = selected.width ?? selected.width_mm ?? selected.width_cm ?? "";
@@ -178,7 +183,12 @@ function MeasuredCustomConfigurator({
                     if (applied?.[group.groupKey]) {
                       setLocks((prev) => ({ ...prev, [group.groupKey]: false }));
                     }
-                    onChange({ ...selected, [group.groupKey]: choiceKey });
+                    onChange(
+                      syncDoubleRollFabric({
+                        ...selected,
+                        [group.groupKey]: choiceKey,
+                      }),
+                    );
                   }}
                 />
               ))}

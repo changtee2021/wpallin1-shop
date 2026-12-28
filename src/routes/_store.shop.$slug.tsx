@@ -41,6 +41,8 @@ import { ListErrorState } from "@/components/ui/list-query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   buildOptionSnapshot,
+  defaultSelectedOptions,
+  syncDoubleRollFabric,
   type SelectedProductOptions,
 } from "@/domain/product-options";
 import { useAuth } from "@/hooks/use-auth";
@@ -247,13 +249,7 @@ function ShopProductPage() {
   const [busy, setBusy] = useState<"cart" | "buy" | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] =
-    useState<SelectedProductOptions>(() => {
-      const initial: SelectedProductOptions = {};
-      for (const group of product.optionGroups) {
-        if (group.choices[0]) initial[group.groupKey] = group.choices[0].key;
-      }
-      return initial;
-    });
+    useState<SelectedProductOptions>(() => defaultSelectedOptions(product.optionGroups));
 
   const displayImage = (() => {
     for (const group of [...product.optionGroups].reverse()) {
@@ -472,7 +468,7 @@ function ShopProductPage() {
           <WpCustomConfigurator
             product={product}
             selected={selectedOptions}
-            onChange={setSelectedOptions}
+            onChange={(next) => setSelectedOptions(syncDoubleRollFabric(next))}
             price={
               sizedCustom ? (
                 <p className="text-2xl font-medium tabular-nums">
@@ -595,7 +591,7 @@ function ShopProductPage() {
               <ProductOptionSelectors
                 groups={product.optionGroups}
                 value={selectedOptions}
-                onChange={setSelectedOptions}
+                onChange={(next) => setSelectedOptions(syncDoubleRollFabric(next))}
               />
             </div>
           ) : null}

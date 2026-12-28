@@ -161,6 +161,11 @@ export function ShopBlindPreview({
   const controls = wscPreviewControls(spec.kind);
   const chips = wscPreviewSummaryGroups(spec.kind)
     .map((group) => {
+      if (
+        group.keys.includes("fabric_color_back") &&
+        selected.double_roll !== "on"
+      )
+        return null;
       for (const key of group.keys) {
         const choice = product.optionGroups
           .find((item) => item.groupKey === key)

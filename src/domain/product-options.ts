@@ -106,13 +106,61 @@ export function buildOptionSnapshot(
   };
 }
 
+/** Back fabric is only for a Double Roll (two-rail) roller. */
+export function isOptionGroupApplicable(
+  groupKey: string,
+  selected: SelectedProductOptions,
+): boolean {
+  if (groupKey === "fabric_color_back") return selected.double_roll === "on";
+  return true;
+}
+
+export function visibleOptionGroups(
+  groups: ProductOptionGroupDto[],
+  selected: SelectedProductOptions,
+): ProductOptionGroupDto[] {
+  return groups.filter((group) =>
+    isOptionGroupApplicable(group.groupKey, selected),
+  );
+}
+
+/** Drop back fabric when Double Roll is off so price and cart stay single-rail. */
+export function syncDoubleRollFabric(
+  selected: SelectedProductOptions,
+): SelectedProductOptions {
+  if (selected.double_roll === "on" || !selected.fabric_color_back)
+    return selected;
+  const next = { ...selected };
+  delete next.fabric_color_back;
+  return next;
+}
+
+export function defaultSelectedOptions(
+  groups: ProductOptionGroupDto[],
+): SelectedProductOptions {
+  const initial: SelectedProductOptions = {};
+  for (const group of groups) {
+    if (!group.choices[0]) continue;
+    if (group.groupKey === "fabric_color_back") continue;
+    if (group.groupKey === "double_roll") {
+      const off = group.choices.find((choice) => choice.key === "off");
+      initial[group.groupKey] = off?.key ?? group.choices[0].key;
+      continue;
+    }
+    initial[group.groupKey] = group.choices[0].key;
+  }
+  return initial;
+}
+
 export function validateSelectedOptions(
   groups: ProductOptionGroupDto[],
   selected: SelectedProductOptions,
 ): string | null {
+  const cleaned = syncDoubleRollFabric(selected);
   for (const group of groups) {
     if (!group.required) continue;
-    if (!selected[group.groupKey]) {
+    if (!isOptionGroupApplicable(group.groupKey, cleaned)) continue;
+    if (!cleaned[group.groupKey]) {
       return `กรุณาเลือก${group.groupLabel}`;
     }
   }
