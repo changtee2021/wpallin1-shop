@@ -1,23 +1,3 @@
-/** Deterministic swatch colors for WSC CPQ option codes (tape/chain/cord/rail). */
-const CODE_PALETTE = [
-  "#f8fafc", "#e2e8f0", "#cbd5e1", "#94a3b8", "#64748b", "#334155",
-  "#fef3c7", "#fde68a", "#fcd34d", "#fbbf24", "#f59e0b", "#d97706",
-  "#ffedd5", "#fed7aa", "#fdba74", "#fb923c", "#f97316", "#ea580c",
-  "#fce7f3", "#fbcfe8", "#f9a8d4", "#f472b6", "#ec4899", "#db2777",
-  "#ede9fe", "#ddd6fe", "#c4b5fd", "#a78bfa", "#8b5cf6", "#7c3aed",
-  "#d1fae5", "#a7f3d0", "#6ee7b7", "#34d399", "#10b981", "#059669",
-  "#ccfbf1", "#99f6e4", "#5eead4", "#2dd4bf", "#14b8a6", "#0d9488",
-  "#e8dcc8", "#c4a574", "#5c4033", "#8b6914", "#a0522d", "#6b4423",
-];
-
-function hashOptionCode(code: string): number {
-  let h = 0;
-  for (let i = 0; i < code.length; i++) {
-    h = (h * 31 + code.charCodeAt(i)) >>> 0;
-  }
-  return h;
-}
-
 /**
  * Aluminum slat faces sampled from the factory color sticks.
  * The number is the color. -C and -L of the same number share it.
@@ -96,18 +76,17 @@ function chainColorFromCode(optionCode: string): string | null {
   return CHAIN_COLORS[match[1]!] ?? null;
 }
 
-/** Map T01/CH01/CD01/R01/L01-style codes to a stable hex color. */
+/**
+ * Known preview colors from evidence, not from hashing the code.
+ * CH01–CH13 come from the aluminum chain photo. T01 is white per the operator.
+ * Other tape / ladder / cord / rail codes stay blank until a swatch or color name exists.
+ */
 export function wscSwatchColorFromCode(optionCode: string): string | null {
   if (!optionCode) return null;
   const chain = chainColorFromCode(optionCode);
   if (chain) return chain;
-  const m = optionCode.match(/^(T|L|CH|CD|R)(\d+)$/i);
-  if (!m) return null;
-  const prefix = m[1]!.toUpperCase();
-  const num = parseInt(m[2]!, 10);
-  const base = hashOptionCode(optionCode);
-  const idx = (num + base + prefix.length * 7) % CODE_PALETTE.length;
-  return CODE_PALETTE[idx] ?? null;
+  if (optionCode.trim().toUpperCase() === "T01") return "#f7f7f5";
+  return null;
 }
 
 export const MOUNT_TYPE_DESCRIPTIONS: Record<

@@ -80,19 +80,6 @@ export interface WscBlindPreviewSpec {
   motor: boolean;
 }
 
-const WOOD_TONES = [
-  "#f4e4c8",
-  "#e6cfae",
-  "#d4b896",
-  "#c4a574",
-  "#b08968",
-  "#8d6e63",
-  "#6d4c41",
-  "#5d4037",
-  "#4e342e",
-  "#3e2723",
-];
-
 const DEFAULT_WOOD = "#c4a574";
 const DEFAULT_TAPE = "#f5f0e8";
 const DEFAULT_CHAIN = "#d6d3d1";
@@ -262,34 +249,19 @@ export function wscPreviewSummaryGroups(
   }
 }
 
-function woodHex(code: string): string | null {
-  const trimmed = code.trim();
-  if (
-    !/^(W\d{2}|WJB-\d{2}|WMP-\d{2})$/i.test(trimmed) &&
-    !/ไม้/i.test(trimmed)
-  ) {
-    return null;
-  }
-  const n = parseInt(trimmed.replace(/\D/g, "") || "1", 10);
-  return WOOD_TONES[Math.abs(n) % WOOD_TONES.length] ?? DEFAULT_WOOD;
-}
-
-function colorFrom(code: string, label: string, wood: boolean): string | null {
+function colorFrom(code: string, label: string): string | null {
   const named = solidColorFromOptionCode(label) ?? solidColorFromOptionCode(code);
   if (named) return named;
   return (
     alumSlatColorFromCode(code) ??
     alumSlatColorFromCode(label) ??
-    wscSwatchColorFromCode(code) ??
-    (wood ? (woodHex(code) ?? woodHex(label)) : null) ??
-    woodHex(code) ??
-    woodHex(label)
+    wscSwatchColorFromCode(code)
   );
 }
 
 /** Color used on the preview and the option chip. Named finishes win over the code number. */
 export function wscOptionPreviewColor(code: string, label = ""): string | null {
-  return colorFrom(code, label, true);
+  return colorFrom(code, label);
 }
 
 function picked(
@@ -307,19 +279,26 @@ function pickedColor(
   defs: ProductAttributeDef[],
   selections: Record<string, string>,
   keys: string[],
-  wood: boolean,
 ): string | null {
   for (const key of keys) {
     const option = picked(defs, selections, key);
     if (!option) continue;
-    const color = colorFrom(
-      option.option_code,
-      getLocalized(option.label_json),
-      wood,
-    );
+    const color = colorFrom(option.option_code, getLocalized(option.label_json));
     if (color) return color;
   }
   return null;
+}
+
+function pickedPreviewColor(
+  defs: ProductAttributeDef[],
+  selections: Record<string, string>,
+  keys: string[],
+  colors: Record<string, string> | undefined,
+): string | null {
+  return (
+    pickedSwatchColor(defs, selections, keys, colors) ??
+    pickedColor(defs, selections, keys)
+  );
 }
 
 function pickedSwatchColor(
@@ -445,36 +424,24 @@ export function buildWscBlindPreviewSpec(input: {
   const pull: WscBlindPull = pullCode === "cord" ? "cord" : "chain";
   const sideCode = pickedCode(input.defs, input.selections, "control_side");
   const motorCode = pickedCode(input.defs, input.selections, "motor_addon");
-  const sampledMaterial =
-    kind === "wood"
-      ? pickedSwatchColor(
-          input.defs,
-          input.selections,
-          MATERIAL_KEYS.wood,
-          input.swatchColorByOptionId,
-        )
-      : null;
   const material =
-    sampledMaterial ??
-    pickedColor(input.defs, input.selections, MATERIAL_KEYS[kind], kind === "wood") ??
-    DEFAULT_MATERIAL[kind];
+    pickedPreviewColor(
+      input.defs,
+      input.selections,
+      MATERIAL_KEYS[kind],
+      input.swatchColorByOptionId,
+    ) ?? DEFAULT_MATERIAL[kind];
   const structureKeys =
     structure === "ladder"
       ? ["ladder_color", "ladder_type"]
       : ["tape_color", "tape_type"];
-  const sampledStructure =
-    kind === "wood" && structure === "tape"
-      ? pickedSwatchColor(
-          input.defs,
-          input.selections,
-          structureKeys,
-          input.swatchColorByOptionId,
-        )
-      : null;
   const structureColor =
-    sampledStructure ??
-    pickedColor(input.defs, input.selections, structureKeys, false) ??
-    (kind === "aluminum" ? shadeHex(material, -12) : DEFAULT_TAPE);
+    pickedPreviewColor(
+      input.defs,
+      input.selections,
+      structureKeys,
+      input.swatchColorByOptionId,
+    ) ?? (kind === "aluminum" ? shadeHex(material, -12) : DEFAULT_TAPE);
   const structureTextureUrl =
     kind === "wood" && structure === "ladder"
       ? pickedTexture(
@@ -522,26 +489,41 @@ export function buildWscBlindPreviewSpec(input: {
       ? chainFinish === "stainless"
         ? "#c5ced6"
         : (hardwareColor ?? DEFAULT_CHAIN)
-      : (pickedColor(
+      : (pickedPreviewColor(
           input.defs,
           input.selections,
           pull === "cord" ? ["cord_color"] : ["chain_color"],
-          false,
+          input.swatchColorByOptionId,
         ) ?? DEFAULT_CHAIN);
   const rail =
     hardwareColor ??
-    pickedColor(input.defs, input.selections, RAIL_KEYS[kind], false) ??
+    pickedPreviewColor(
+      input.defs,
+      input.selections,
+      RAIL_KEYS[kind],
+      input.swatchColorByOptionId,
+    ) ??
     railFallback(kind, material);
   const valance = valanceOf(
     pickedCode(input.defs, input.selections, "valance_type"),
   );
   const insertColor =
     valance === "fabric_insert"
-      ? pickedColor(input.defs, input.selections, ["valance_insert_color"], false)
+      ? pickedPreviewColor(
+          input.defs,
+          input.selections,
+          ["valance_insert_color"],
+          input.swatchColorByOptionId,
+        )
       : null;
   const valanceColor =
     insertColor ??
-    pickedColor(input.defs, input.selections, ["valance_color"], true) ??
+    pickedPreviewColor(
+      input.defs,
+      input.selections,
+      ["valance_color"],
+      input.swatchColorByOptionId,
+    ) ??
     (kind === "wood" ? material : rail);
 
   return {
@@ -558,7 +540,12 @@ export function buildWscBlindPreviewSpec(input: {
     backFabricPattern: fabricPatternFromLabel(backLabel),
     doubleRoll,
     backMaterialColor: doubleRoll
-      ? (pickedColor(input.defs, input.selections, ["fabric_color_back"], false) ?? "#f3efe8")
+      ? (pickedPreviewColor(
+          input.defs,
+          input.selections,
+          ["fabric_color_back"],
+          input.swatchColorByOptionId,
+        ) ?? "#f3efe8")
       : null,
     backMaterialTextureUrl: doubleRoll
       ? pickedTexture(
@@ -574,7 +561,12 @@ export function buildWscBlindPreviewSpec(input: {
       (kind === "roller"
         ? "#e8eef2"
         : kind === "aluminum"
-          ? pickedColor(input.defs, input.selections, ["weight_color"], false)
+          ? pickedPreviewColor(
+              input.defs,
+              input.selections,
+              ["weight_color"],
+              input.swatchColorByOptionId,
+            )
           : null),
     romanFold: romanFoldOf(pickedCode(input.defs, input.selections, "fold_style")),
     vaneWidthMm: vaneWidthOf(pickedCode(input.defs, input.selections, "vane_width")),
