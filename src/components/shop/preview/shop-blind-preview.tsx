@@ -1,14 +1,34 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { ProductPublicDto } from "@/types/api/products";
 import type { SelectedProductOptions } from "@/domain/product-options";
 import { WscBlindSchematic } from "./schematic/WscBlindSchematic";
+import { extractSwatchColor } from "./swatch-solid-color";
 import {
   buildWscBlindPreviewSpec,
   wscPreviewControls,
   wscPreviewSummaryGroups,
   type ProductAttributeDef,
 } from "./wsc-blind-preview";
+
+const PREVIEW_COLOR_KEYS = new Set([
+  "tape_color",
+  "wood_color",
+  "valance_color",
+  "valance_insert_color",
+  "ladder_color",
+  "rail_color",
+  "cord_color",
+  "chain_color",
+  "track_color",
+  "rod_color",
+  "alum_color",
+  "fabric_color",
+  "fabric_color_back",
+  "vane_color",
+  "weight_color",
+  "color",
+]);
 
 const WSC_BLUE = "#2563eb";
 
@@ -149,6 +169,31 @@ export function ShopBlindPreview({
     }
     return map;
   }, [product]);
+  const [sampledColors, setSampledColors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    const jobs: Array<Promise<readonly [string, string | null]>> = [];
+    for (const group of product.optionGroups) {
+      if (!PREVIEW_COLOR_KEYS.has(group.groupKey)) continue;
+      for (const choice of group.choices) {
+        if (!choice.imageUrl) continue;
+        jobs.push(
+          extractSwatchColor(choice.imageUrl).then((hex) => [choice.key, hex] as const),
+        );
+      }
+    }
+    void Promise.all(jobs).then((entries) => {
+      if (!live) return;
+      const map: Record<string, string> = {};
+      for (const [key, hex] of entries) {
+        if (hex) map[key] = hex;
+      }
+      setSampledColors(map);
+    });
+    return () => {
+      live = false;
+    };
+  }, [product]);
   const spec = buildWscBlindPreviewSpec({
     defs,
     selections: selected,
@@ -157,6 +202,7 @@ export function ShopBlindPreview({
     chainHeightCm: Number(selected.chain_height_cm) || undefined,
     categoryCode: categoryCode(product.sku),
     textureByOptionId: textures,
+    swatchColorByOptionId: sampledColors,
   });
   const controls = wscPreviewControls(spec.kind);
   const chips = wscPreviewSummaryGroups(spec.kind)
